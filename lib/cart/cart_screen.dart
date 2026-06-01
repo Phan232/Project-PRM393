@@ -1,266 +1,292 @@
 import 'package:flutter/material.dart';
 
-import '../services/cart_service.dart';
-import '../models/cart_item.dart';
-import '../prescription/checkout_screen.dart';
 import '../models/order.dart';
+import '../prescription/checkout_screen.dart';
+import '../services/cart_service.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
 
   @override
-  State<CartScreen> createState() =>
-      _CartScreenState();
+  State<CartScreen> createState() => _CartScreenState();
 }
 
-class _CartScreenState
-    extends State<CartScreen> {
+class _CartScreenState extends State<CartScreen> {
+  static const Color primaryBlue = Color(0xFF0052CC);
+  static const Color primaryGreen = Color(0xFF00B050);
 
   @override
   Widget build(BuildContext context) {
-    final Color primaryGreen = const Color(0xFF00B050);
-    final Color primaryBlue = const Color(0xFF0052CC);
-
     final items = CartService.instance.items;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        iconTheme: IconThemeData(color: primaryBlue),
+        foregroundColor: primaryBlue,
         title: Text(
-          "Giỏ Hàng (${items.length})",
-          style: TextStyle(
+          "Giỏ hàng của bạn (${items.length})",
+          style: const TextStyle(
             color: primaryBlue,
             fontWeight: FontWeight.bold,
             fontSize: 18,
           ),
         ),
       ),
-
       body: items.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.shopping_cart_outlined,
-                    size: 72,
-                    color: Colors.grey.shade400,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    "Chưa có thuốc trong giỏ hàng",
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "Vui lòng quay lại tìm thuốc hoặc toa mẫu",
-                    style: TextStyle(color: Colors.grey.shade400, fontSize: 13),
-                  ),
-                ],
-              ),
-            )
+          ? const _EmptyCart()
           : Column(
               children: [
                 Expanded(
                   child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: items.length,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                     physics: const BouncingScrollPhysics(),
+                    itemCount: items.length,
                     itemBuilder: (context, index) {
-                      CartItem item = items[index];
+                      final item = items[index];
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.01),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                          border: Border.all(color: Colors.grey.shade100),
+                          border: Border.all(color: const Color(0xFFE5EAF3)),
                         ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          leading: CircleAvatar(
-                            radius: 22,
-                            backgroundColor: primaryGreen.withOpacity(0.08),
-                            child: Icon(Icons.medication_rounded, color: primaryGreen, size: 24),
-                          ),
-                          title: Text(
-                            item.name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                              color: Color(0xFF1F2937),
-                            ),
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 6.0),
-                            child: Row(
-                              children: [
-                                Text(
-                                  "${item.price} đ",
-                                  style: TextStyle(
-                                    color: primaryGreen,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey.shade100,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    "Số lượng: ${item.quantity}",
-                                    style: TextStyle(
-                                      color: Colors.grey.shade700,
-                                      fontSize: 11,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    "${index + 1}. ${item.name}",
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
                                       fontWeight: FontWeight.bold,
+                                      color: Color(0xFF1F2937),
+                                      fontSize: 15,
                                     ),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _QuantityButton(
+                                        icon: Icons.remove_rounded,
+                                        onTap: () {
+                                          setState(() {
+                                            CartService.instance
+                                                .decreaseQuantity(item.id);
+                                          });
+                                        },
+                                      ),
+                                      Container(
+                                        width: 36,
+                                        alignment: Alignment.center,
+                                        child: Text(
+                                          "${item.quantity}",
+                                          style: const TextStyle(
+                                            color: Color(0xFF1F2937),
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      _QuantityButton(
+                                        icon: Icons.add_rounded,
+                                        onTap: () {
+                                          setState(() {
+                                            CartService.instance
+                                                .increaseQuantity(item.id);
+                                          });
+                                        },
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Text(
+                                        "${item.total} đ",
+                                        style: const TextStyle(
+                                          color: primaryGreen,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                "${item.total} đ",
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                  color: Color(0xFF1F2937),
-                                ),
+                            IconButton(
+                              tooltip: "Xóa",
+                              onPressed: () {
+                                setState(() {
+                                  CartService.instance.removeItem(item.id);
+                                });
+                              },
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                color: Colors.red,
                               ),
-                              const SizedBox(width: 8),
-                              IconButton(
-                                icon: Icon(
-                                  Icons.delete_outline_rounded,
-                                  color: Colors.red.shade600,
-                                  size: 22,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    CartService.instance.removeItem(
-                                      item.id,
-                                    );
-                                  });
-                                },
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       );
                     },
                   ),
                 ),
-
-                // KHỐI TÍNH TIỀN & CHECKOUT
                 Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                  decoration: const BoxDecoration(
                     color: Colors.white,
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(28),
-                      topRight: Radius.circular(28),
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(24),
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.04),
+                        color: Color(0x14000000),
                         blurRadius: 16,
-                        offset: const Offset(0, -4),
+                        offset: Offset(0, -4),
                       ),
                     ],
                   ),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          const Text(
-                            "Tổng số tiền:",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF374151),
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            "${CartService.instance.totalPrice} đ",
-                            style: TextStyle(
-                              color: primaryGreen,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          )
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton.icon(
-                          onPressed: () {
-                            List<OrderItem> orderItems = items
-                                .map(
-                                  (e) => OrderItem(
-                                    medicineId: e.id,
-                                    name: e.name,
-                                    quantity: e.quantity,
-                                    price: e.price,
-                                  ),
-                                )
-                                .toList();
-
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => CheckoutScreen(
-                                  totalPrice: CartService.instance.totalPrice,
-                                  cartItems: orderItems,
-                                ),
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            const Text(
+                              "Tổng tiền",
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF1F2937),
                               ),
-                            );
-                          },
-                          icon: const Icon(Icons.arrow_forward_rounded),
-                          label: const Text(
-                            "Tiếp tục đặt thuốc",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
                             ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primaryBlue,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                            const Spacer(),
+                            Text(
+                              "${CartService.instance.totalPrice} đ",
+                              style: const TextStyle(
+                                color: primaryGreen,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              final orderItems = items
+                                  .map(
+                                    (e) => OrderItem(
+                                      medicineId: e.id,
+                                      name: e.name,
+                                      quantity: e.quantity,
+                                      price: e.price,
+                                    ),
+                                  )
+                                  .toList();
+
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => CheckoutScreen(
+                                    totalPrice:
+                                        CartService.instance.totalPrice,
+                                    cartItems: orderItems,
+                                  ),
+                                ),
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryBlue,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: const Text(
+                              "Tiếp tục",
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
                             ),
                           ),
                         ),
-                      )
-                    ],
+                      ],
+                    ),
                   ),
-                )
+                ),
               ],
             ),
+    );
+  }
+}
+
+class _QuantityButton extends StatelessWidget {
+  const _QuantityButton({
+    required this.icon,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(0xFFE5EAF3)),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, size: 18, color: const Color(0xFF0052CC)),
+      ),
+    );
+  }
+}
+
+class _EmptyCart extends StatelessWidget {
+  const _EmptyCart();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.shopping_cart_outlined,
+              size: 76,
+              color: Colors.grey.shade400,
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              "Chưa có thuốc trong giỏ hàng",
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF4B5563),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

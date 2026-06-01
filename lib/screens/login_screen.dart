@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'forgot_password_screen.dart';
+
+import '../admin/admin_main_screen.dart';
 import '../home/home_screen.dart';
 import '../pharmacy/pharmacy_main_screen.dart';
 import '../services/auth_service.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
-import '../seed_data.dart';
-import '../create_users.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -23,19 +23,23 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final Color primaryBlue = const Color(0xFF0052CC);
 
-  Future<void> login() async {
-    setState(() {
-      loading = true;
-    });
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
 
-    String? error = await authService.login(
+  Future<void> login() async {
+    setState(() => loading = true);
+
+    final error = await authService.login(
       email: emailController.text.trim(),
       password: passwordController.text.trim(),
     );
 
-    setState(() {
-      loading = false;
-    });
+    if (!mounted) return;
+    setState(() => loading = false);
 
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -47,37 +51,37 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    String role = await authService.getRole();
+    final role = await authService.getRole();
 
     if (!mounted) return;
 
-    if (role == "pharmacy") {
+    if (role == "admin") {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (_) => const PharmacyMainScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => const AdminMainScreen()),
+      );
+    } else if (role == "pharmacy") {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const PharmacyMainScreen()),
       );
     } else {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (_) =>  HomeScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => HomeScreen()),
       );
     }
   }
 
-  // Khung TextField chuẩn theo Mockup (không có viền, bo góc tròn, màu nền xám nhạt)
-  InputDecoration _inputDecoration(String hint) {
+  InputDecoration inputDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(color: Colors.grey.shade500),
       filled: true,
-      fillColor: const Color(0xFFF3F4F6), // Màu xám nhạt
+      fillColor: const Color(0xFFF3F4F6),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(30), // Bo góc tròn giống mockup
+        borderRadius: BorderRadius.circular(30),
         borderSide: BorderSide.none,
       ),
     );
@@ -93,9 +97,8 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Logo ngang (nếu bạn có logo có chữ) hoặc logo icon
               Image.asset(
-                'assets/logo.png', // Thay đường dẫn tương ứng
+                "assets/logo.png",
                 height: 60,
                 errorBuilder: (context, error, stackTrace) => Text(
                   "NHÀ THUỐC LONG CHÂU",
@@ -106,48 +109,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-
-              const SizedBox(height: 10),
-
-              // Nút khởi tạo nhanh dữ liệu demo để thuận tiện cho việc kiểm thử
-              TextButton.icon(
-                icon: const Icon(Icons.cloud_download, size: 18, color: Colors.orange),
-                label: const Text(
-                  "Khởi tạo dữ liệu hệ thống (Demo)",
-                  style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                onPressed: () async {
-                  showDialog(
-                    context: context,
-                    barrierDismissible: false,
-                    builder: (context) => const Center(child: CircularProgressIndicator()),
-                  );
-                  try {
-                    await SeedData.seedAll();
-                    await CreateUsers.createDefaultUsers();
-                    if (!mounted) return;
-                    Navigator.pop(context); // Tắt loading
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("Khởi tạo dữ liệu mẫu thành công!"),
-                        backgroundColor: Colors.green,
-                      ),
-                    );
-                  } catch (e) {
-                    if (!mounted) return;
-                    Navigator.pop(context); // Tắt loading
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text("Dữ liệu hệ thống đã được tạo hoặc xảy ra lỗi: $e"),
-                        backgroundColor: Colors.orange,
-                      ),
-                    );
-                  }
-                },
-              ),
-
-              const SizedBox(height: 30),
-
+              const SizedBox(height: 40),
               const Text(
                 "Chào mừng bạn!",
                 style: TextStyle(
@@ -156,9 +118,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   color: Colors.black87,
                 ),
               ),
-
               const SizedBox(height: 8),
-
               Text(
                 "Đăng nhập để tiếp tục",
                 style: TextStyle(
@@ -166,17 +126,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   fontSize: 16,
                 ),
               ),
-
               const SizedBox(height: 40),
-
-              // Nút đăng nhập bằng Google
               SizedBox(
                 width: double.infinity,
                 height: 55,
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30), // Bo góc
+                      borderRadius: BorderRadius.circular(30),
                     ),
                     side: BorderSide(color: Colors.grey.shade300),
                   ),
@@ -184,8 +141,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Bạn có thể dùng ảnh logo Google thực tế ở đây
-                      const Icon(Icons.g_mobiledata, color: Colors.red, size: 35),
+                      const Icon(
+                        Icons.g_mobiledata,
+                        color: Colors.red,
+                        size: 35,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         "Đăng nhập với Google",
@@ -199,10 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 24),
-
-              // Đường kẻ "hoặc"
               Row(
                 children: [
                   Expanded(child: Divider(color: Colors.grey.shade300)),
@@ -216,26 +173,19 @@ class _LoginScreenState extends State<LoginScreen> {
                   Expanded(child: Divider(color: Colors.grey.shade300)),
                 ],
               ),
-
               const SizedBox(height: 24),
-
-              // TextField không có icon theo sát Mockup
               TextField(
                 controller: emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: _inputDecoration("Số điện thoại / Email"),
+                decoration: inputDecoration("Số điện thoại / Email"),
               ),
-
               const SizedBox(height: 16),
-
               TextField(
                 controller: passwordController,
                 obscureText: true,
-                decoration: _inputDecoration("Mật khẩu"),
+                decoration: inputDecoration("Mật khẩu"),
               ),
-
               const SizedBox(height: 8),
-
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
@@ -256,10 +206,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 16),
-
-              // Nút Đăng nhập
               SizedBox(
                 width: double.infinity,
                 height: 55,
@@ -268,32 +215,30 @@ class _LoginScreenState extends State<LoginScreen> {
                     backgroundColor: primaryBlue,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30), // Bo góc sâu theo mockup
+                      borderRadius: BorderRadius.circular(30),
                     ),
                   ),
                   onPressed: loading ? null : login,
                   child: loading
                       ? const SizedBox(
-                    height: 24,
-                    width: 24,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2.5,
-                    ),
-                  )
+                          height: 24,
+                          width: 24,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2.5,
+                          ),
+                        )
                       : const Text(
-                    "Đăng nhập",
-                    style: TextStyle(
-                      fontSize: 18,
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                          "Đăng nhập",
+                          style: TextStyle(
+                            fontSize: 18,
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
-
               const SizedBox(height: 32),
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

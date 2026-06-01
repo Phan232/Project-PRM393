@@ -38,6 +38,10 @@ class AuthService {
     required String password,
     required String role,
     String adminCode = "",
+    String phone = "",
+    String address = "",
+    String birthDate = "",
+    String gender = "",
   }) async {
     try {
       // Nếu đăng ký hiệu thuốc
@@ -59,6 +63,13 @@ class AuthService {
         "name": fullName,
         "email": email,
         "role": role,
+        "phone": phone,
+        "address": address,
+        "birthDate": birthDate,
+        "gender": gender,
+        "avatarText": fullName.trim().isEmpty
+            ? "U"
+            : fullName.trim()[0].toUpperCase(),
         "createdAt": Timestamp.now(),
       });
 

@@ -1,20 +1,27 @@
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import '../cart/cart_screen.dart';
+import '../models/cart_item.dart';
+import '../services/cart_service.dart';
 
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key});
+
+  static const Color primaryBlue = Color(0xFF0052CC);
+  static const Color primaryGreen = Color(0xFF00B050);
 
   Color getStatusColor(String status) {
     switch (status) {
       case "pending":
         return Colors.orange;
-
       case "preparing":
-        return Colors.blue;
-
+      case "ready":
+        return primaryBlue;
       case "completed":
-        return Colors.green;
-
+        return primaryGreen;
+      case "cancelled":
+        return Colors.red;
       default:
         return Colors.grey;
     }
@@ -24,13 +31,14 @@ class HistoryScreen extends StatelessWidget {
     switch (status) {
       case "pending":
         return "Đang chờ xử lý";
-
       case "preparing":
         return "Đang chuẩn bị";
-
+      case "ready":
+        return "Đã chuẩn bị xong";
       case "completed":
         return "Đã giao";
-
+      case "cancelled":
+        return "Đã hủy";
       default:
         return status;
     }
@@ -39,88 +47,98 @@ class HistoryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(
-        title: const Text("Lịch sử đơn thuốc"),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        foregroundColor: primaryBlue,
+        title: const Text(
+          "Lịch sử đơn thuốc",
+          style: TextStyle(color: primaryBlue, fontWeight: FontWeight.bold),
+        ),
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
             .collection("orders")
-            .orderBy(
-          "createdAt",
-          descending: true,
-        )
+            .orderBy("createdAt", descending: true)
             .snapshots(),
         builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
           }
 
-          final orders = snapshot.data!.docs;
-
+          final orders = snapshot.data?.docs ?? [];
           if (orders.isEmpty) {
-            return const Center(
-              child: Text(
-                "Chưa có đơn hàng nào",
-              ),
-            );
+            return const Center(child: Text("Chưa có đơn hàng nào"));
           }
 
           return ListView.builder(
+            padding: const EdgeInsets.all(16),
             itemCount: orders.length,
             itemBuilder: (context, index) {
               final order = orders[index];
+              final data = order.data() as Map<String, dynamic>;
+              final status = data["status"] ?? "";
 
-              final data =
-              order.data() as Map<String, dynamic>;
-
-              return Card(
-                margin: const EdgeInsets.all(10),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: getStatusColor(
-                      data["status"] ?? "",
+              return InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => OrderDetailScreen(orderId: order.id),
                     ),
-                    child: const Icon(
-                      Icons.receipt_long,
-                      color: Colors.white,
-                    ),
+                  );
+                },
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE5EAF3)),
                   ),
-                  title: Text(
-                    "Đơn ${order.id}",
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-                      Text(
-                        data["customerName"] ?? "",
+                      CircleAvatar(
+                        backgroundColor:
+                            getStatusColor(status).withValues(alpha: 0.12),
+                        child: Icon(
+                          Icons.receipt_long_rounded,
+                          color: getStatusColor(status),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "#${order.id}",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              getStatusText(status),
+                              style: TextStyle(
+                                color: getStatusColor(status),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       Text(
-                        getStatusText(
-                          data["status"] ?? "",
+                        "${data["totalPrice"] ?? 0} đ",
+                        style: const TextStyle(
+                          color: primaryGreen,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ],
                   ),
-                  trailing: Text(
-                    "${data["totalPrice"] ?? 0} đ",
-                    style: const TextStyle(
-                      color: Colors.green,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => OrderDetailScreen(
-                          orderId: order.id,
-                        ),
-                      ),
-                    );
-                  },
                 ),
               );
             },
@@ -132,99 +150,186 @@ class HistoryScreen extends StatelessWidget {
 }
 
 class OrderDetailScreen extends StatelessWidget {
+  const OrderDetailScreen({super.key, required this.orderId});
+
+  static const Color primaryBlue = Color(0xFF0052CC);
+  static const Color primaryGreen = Color(0xFF00B050);
+
   final String orderId;
 
-  const OrderDetailScreen({
-    super.key,
-    required this.orderId,
-  });
+  void buyAgain(BuildContext context, List<dynamic> medicines) {
+    for (final item in medicines) {
+      final map = Map<String, dynamic>.from(item as Map);
+      CartService.instance.addItem(
+        CartItem(
+          id: map["medicineId"] ?? "",
+          name: map["name"] ?? "",
+          price: int.tryParse("${map["price"] ?? 0}") ?? 0,
+          quantity: int.tryParse("${map["quantity"] ?? 1}") ?? 1,
+        ),
+      );
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Đã thêm đơn cũ vào giỏ hàng")),
+    );
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CartScreen()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(
-        title: Text(orderId),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        foregroundColor: primaryBlue,
+        title: const Text(
+          "Chi tiết đơn thuốc",
+          style: TextStyle(color: primaryBlue, fontWeight: FontWeight.bold),
+        ),
       ),
       body: FutureBuilder<DocumentSnapshot>(
-        future: FirebaseFirestore.instance
-            .collection("orders")
-            .doc(orderId)
-            .get(),
+        future: FirebaseFirestore.instance.collection("orders").doc(orderId).get(),
         builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
           }
 
-          final data =
-          snapshot.data!.data()
-          as Map<String, dynamic>;
-
-          final medicines =
-          data["medicines"] as List;
+          final data = snapshot.data!.data() as Map<String, dynamic>;
+          final medicines = data["medicines"] as List<dynamic>? ?? [];
 
           return ListView(
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.all(16),
             children: [
-              Text(
-                "Khách hàng: ${data["customerName"]}",
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+              _InfoCard(
+                children: [
+                  _InfoLine(label: "Mã đơn", value: "#$orderId"),
+                  _InfoLine(label: "Khách hàng", value: data["customerName"] ?? ""),
+                  _InfoLine(label: "SĐT", value: data["phone"] ?? ""),
+                  _InfoLine(label: "Địa chỉ", value: data["address"] ?? ""),
+                  _InfoLine(label: "Trạng thái", value: data["status"] ?? ""),
+                ],
               ),
-
-              const SizedBox(height: 10),
-
-              Text(
-                "SĐT: ${data["phone"]}",
-              ),
-
-              const SizedBox(height: 10),
-
-              Text(
-                "Địa chỉ: ${data["address"]}",
-              ),
-
-              const SizedBox(height: 20),
-
+              const SizedBox(height: 16),
               const Text(
                 "Danh sách thuốc",
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-
               const SizedBox(height: 10),
-
               ...medicines.map((item) {
-                return Card(
-                  child: ListTile(
-                    title: Text(item["name"]),
-                    subtitle: Text(
-                      "SL: ${item["quantity"]}",
-                    ),
-                    trailing: Text(
-                      "${item["price"]} đ",
-                    ),
+                final map = Map<String, dynamic>.from(item as Map);
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE5EAF3)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              map["name"] ?? "",
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 4),
+                            Text("SL: ${map["quantity"] ?? 1}"),
+                          ],
+                        ),
+                      ),
+                      Text("${map["price"] ?? 0} đ"),
+                    ],
                   ),
                 );
               }),
-
-              const SizedBox(height: 20),
-
+              const SizedBox(height: 16),
               Text(
-                "Tổng tiền: ${data["totalPrice"]} đ",
+                "Tổng tiền: ${data["totalPrice"] ?? 0} đ",
                 style: const TextStyle(
-                  color: Colors.green,
+                  color: primaryGreen,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  fontSize: 20,
+                ),
+              ),
+              const SizedBox(height: 22),
+              SizedBox(
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: () => buyAgain(context, medicines),
+                  icon: const Icon(Icons.replay_rounded),
+                  label: const Text(
+                    "Mua lại đơn này",
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryBlue,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
                 ),
               ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5EAF3)),
+      ),
+      child: Column(children: children),
+    );
+  }
+}
+
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 90,
+            child: Text(label, style: TextStyle(color: Colors.grey.shade600)),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
       ),
     );
   }

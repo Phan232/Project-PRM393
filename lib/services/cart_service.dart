@@ -26,6 +26,24 @@ class CartService {
     );
   }
 
+  void increaseQuantity(String id) {
+    final index = items.indexWhere((e) => e.id == id);
+    if (index >= 0) {
+      items[index].quantity++;
+    }
+  }
+
+  void decreaseQuantity(String id) {
+    final index = items.indexWhere((e) => e.id == id);
+    if (index < 0) return;
+
+    if (items[index].quantity <= 1) {
+      removeItem(id);
+    } else {
+      items[index].quantity--;
+    }
+  }
+
   void clear() {
     items.clear();
   }

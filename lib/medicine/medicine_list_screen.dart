@@ -1,0 +1,184 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import '../cart/cart_screen.dart';
+import '../models/cart_item.dart';
+import '../services/cart_service.dart';
+
+class MedicineListScreen extends StatefulWidget {
+  const MedicineListScreen({super.key, this.autofocusSearch = false});
+
+  final bool autofocusSearch;
+
+  @override
+  State<MedicineListScreen> createState() => _MedicineListScreenState();
+}
+
+class _MedicineListScreenState extends State<MedicineListScreen> {
+  static const Color primaryBlue = Color(0xFF0052CC);
+  static const Color primaryGreen = Color(0xFF00B050);
+  final searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  void addToCart(String id, Map<String, dynamic> data) {
+    CartService.instance.addItem(
+      CartItem(
+        id: id,
+        name: data["name"] ?? "",
+        price: int.tryParse("${data["price"] ?? 0}") ?? 0,
+      ),
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text("Đã thêm ${data["name"] ?? "thuốc"} vào giỏ")),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F9FC),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        foregroundColor: primaryBlue,
+        title: const Text(
+          "Danh sách thuốc",
+          style: TextStyle(color: primaryBlue, fontWeight: FontWeight.bold),
+        ),
+        actions: [
+          IconButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CartScreen()),
+              );
+            },
+            icon: const Icon(Icons.shopping_cart_rounded),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              controller: searchController,
+              autofocus: widget.autofocusSearch,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: "Tìm tên thuốc, công dụng...",
+                prefixIcon: const Icon(Icons.search_rounded),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance.collection("medicines").snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final keyword = searchController.text.trim().toLowerCase();
+                final medicines = (snapshot.data?.docs ?? []).where((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  final text = [
+                    data["name"],
+                    data["description"],
+                    (data["symptoms"] as List<dynamic>? ?? []).join(" "),
+                  ].join(" ").toLowerCase();
+                  return text.contains(keyword);
+                }).toList();
+
+                if (medicines.isEmpty) {
+                  return const Center(child: Text("Không tìm thấy thuốc"));
+                }
+
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  itemCount: medicines.length,
+                  itemBuilder: (context, index) {
+                    final doc = medicines[index];
+                    final data = doc.data() as Map<String, dynamic>;
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE5EAF3)),
+                      ),
+                      child: Row(
+                        children: [
+                          const CircleAvatar(
+                            backgroundColor: Color(0xFFE6F7ED),
+                            child: Icon(
+                              Icons.medication_rounded,
+                              color: primaryGreen,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  data["name"] ?? "",
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF1F2937),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  data["description"] ?? "",
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: Colors.grey.shade600),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  "${data["price"] ?? 0} đ",
+                                  style: const TextStyle(
+                                    color: primaryGreen,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: "Thêm vào giỏ",
+                            onPressed: () => addToCart(doc.id, data),
+                            icon: const Icon(
+                              Icons.add_shopping_cart_rounded,
+                              color: primaryBlue,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

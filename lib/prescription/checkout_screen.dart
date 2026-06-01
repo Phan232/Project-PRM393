@@ -1,42 +1,47 @@
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import '../home/home_screen.dart';
+import '../models/order.dart';
 import '../pharmacy/pharmacy_list_screen.dart';
 import '../screens/qr_screen.dart';
-import '../models/order.dart';
+import '../services/auth_service.dart';
 import '../services/cart_service.dart';
 
 class CheckoutScreen extends StatefulWidget {
-  final int totalPrice;
-  final List<OrderItem> cartItems;
-
   const CheckoutScreen({
     super.key,
     required this.totalPrice,
     required this.cartItems,
   });
 
+  final int totalPrice;
+  final List<OrderItem> cartItems;
+
   @override
-  State<CheckoutScreen> createState() =>
-      _CheckoutScreenState();
+  State<CheckoutScreen> createState() => _CheckoutScreenState();
 }
 
-class _CheckoutScreenState
-    extends State<CheckoutScreen> {
+class _CheckoutScreenState extends State<CheckoutScreen> {
+  static const Color primaryBlue = Color(0xFF0052CC);
+  static const Color primaryGreen = Color(0xFF00B050);
 
-  final nameController =
-  TextEditingController();
-
-  final phoneController =
-  TextEditingController();
-
-  final addressController =
-  TextEditingController();
+  final nameController = TextEditingController();
+  final phoneController = TextEditingController();
+  final addressController = TextEditingController();
+  final authService = AuthService();
 
   String receiveType = "delivery";
-  
   String? selectedPharmacyId;
   String? selectedPharmacyName;
   String? selectedPharmacyAddress;
+  bool loadingUserInfo = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadUserInfo();
+  }
 
   @override
   void dispose() {
@@ -46,112 +51,114 @@ class _CheckoutScreenState
     super.dispose();
   }
 
+  Future<void> loadUserInfo() async {
+    final user = authService.currentUser;
+    if (user == null) {
+      if (mounted) setState(() => loadingUserInfo = false);
+      return;
+    }
+
+    try {
+      final doc =
+          await FirebaseFirestore.instance.collection("users").doc(user.uid).get();
+      final data = doc.data() ?? {};
+
+      if (!mounted) return;
+      setState(() {
+        nameController.text = (data["name"] ?? user.displayName ?? "").toString();
+        phoneController.text = (data["phone"] ?? "").toString();
+        addressController.text = (data["address"] ?? "").toString();
+        loadingUserInfo = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => loadingUserInfo = false);
+    }
+  }
+
   Future<void> submitOrder() async {
     if (nameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Vui lòng nhập họ tên"),
-        ),
-      );
+      showMessage("Vui lòng nhập họ tên");
       return;
     }
 
     if (phoneController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Vui lòng nhập số điện thoại"),
-        ),
-      );
+      showMessage("Vui lòng nhập số điện thoại");
       return;
     }
 
     if (receiveType == "pickup" && selectedPharmacyId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Vui lòng chọn hiệu nhận nhận thuốc"),
-          backgroundColor: Colors.orange,
-        ),
-      );
+      showMessage("Vui lòng chọn chi nhánh nhận thuốc");
       return;
     }
 
     if (receiveType == "delivery" && addressController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Vui lòng nhập địa chỉ nhận thuốc"),
-        ),
-      );
+      showMessage("Vui lòng nhập địa chỉ nhận thuốc");
       return;
     }
 
-    // Hiển thị vòng quay loading
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const Center(
-        child: CircularProgressIndicator(),
-      ),
+      builder: (_) => const Center(child: CircularProgressIndicator()),
     );
 
     try {
-      List<Map<String, dynamic>> medicinesList = [];
+      final medicinesList = <Map<String, dynamic>>[];
 
-      for (var item in widget.cartItems) {
-        String supplyId = "";
-        String supplyName = "";
-        String supplyStatusValue = "available";
+      for (final item in widget.cartItems) {
+        var supplyId = "";
+        var supplyName = "";
+        var supplyStatusValue = "available";
 
         if (receiveType == "pickup") {
-          // Lấy thông tin thuốc từ Firestore để check chi nhánh có hàng hay không
-          var doc = await FirebaseFirestore.instance
+          final doc = await FirebaseFirestore.instance
               .collection("medicines")
               .doc(item.medicineId)
               .get();
 
           if (doc.exists) {
-            var medData = doc.data() as Map<String, dynamic>;
-            List<dynamic> medPharmacies = medData["pharmacies"] ?? [];
+            final medData = doc.data() as Map<String, dynamic>;
+            final medPharmacies = medData["pharmacies"] as List<dynamic>? ?? [];
+            final stockByPharmacy =
+                medData["stockByPharmacy"] as Map<String, dynamic>? ?? {};
+            final selectedStock =
+                int.tryParse("${stockByPharmacy[selectedPharmacyId] ?? 0}") ??
+                    0;
 
-            if (medPharmacies.contains(selectedPharmacyId)) {
-              // Thuốc có sẵn tại chi nhánh chọn nhận
+            if (medPharmacies.contains(selectedPharmacyId) &&
+                selectedStock >= item.quantity) {
               supplyId = selectedPharmacyId!;
               supplyName = selectedPharmacyName!;
-              supplyStatusValue = "available";
+            } else if (medPharmacies.isNotEmpty) {
+              final firstPharId = medPharmacies.firstWhere(
+                (id) {
+                  final stock =
+                      int.tryParse("${stockByPharmacy[id] ?? 0}") ?? 0;
+                  return stock >= item.quantity;
+                },
+                orElse: () => medPharmacies.first,
+              ).toString();
+              final pharDoc = await FirebaseFirestore.instance
+                  .collection("pharmacies")
+                  .doc(firstPharId)
+                  .get();
+              supplyId = firstPharId;
+              supplyName = pharDoc.exists
+                  ? ((pharDoc.data() as Map<String, dynamic>)["name"] ??
+                      "Nhà thuốc liên kết")
+                  : selectedPharmacyName!;
+              supplyStatusValue = "pending_transfer";
             } else {
-              // Chi nhánh nhận không có thuốc này, hệ thống tự động gom đơn từ các điểm thuốc khác
-              if (medPharmacies.isNotEmpty) {
-                String firstPharId = medPharmacies.first.toString();
-                // Truy vấn tên của điểm thuốc cung cấp
-                var pharDoc = await FirebaseFirestore.instance
-                    .collection("pharmacies")
-                    .doc(firstPharId)
-                    .get();
-
-                if (pharDoc.exists) {
-                  var pharData = pharDoc.data() as Map<String, dynamic>;
-                  supplyId = firstPharId;
-                  supplyName = pharData["name"] ?? "Nhà thuốc liên kết";
-                } else {
-                  supplyId = selectedPharmacyId!;
-                  supplyName = selectedPharmacyName!;
-                }
-                supplyStatusValue = "pending_transfer"; // Đang gom đơn từ điểm thuốc khác
-              } else {
-                supplyId = selectedPharmacyId!;
-                supplyName = selectedPharmacyName!;
-                supplyStatusValue = "available";
-              }
+              supplyId = selectedPharmacyId!;
+              supplyName = selectedPharmacyName!;
             }
           } else {
             supplyId = selectedPharmacyId!;
             supplyName = selectedPharmacyName!;
-            supplyStatusValue = "available";
           }
         } else {
-          // Giao tận nơi mặc định lấy từ chi nhánh chính pharmacy_1
           supplyId = "pharmacy_1";
           supplyName = "Long Châu Quận 1";
-          supplyStatusValue = "available";
         }
 
         medicinesList.add({
@@ -165,25 +172,34 @@ class _CheckoutScreenState
         });
       }
 
-      String orderId = DateTime.now().millisecondsSinceEpoch.toString();
-
-      Map<String, dynamic> orderData = {
-        "userId": "demo_user",
+      final user = authService.currentUser;
+      final orderId = DateTime.now().millisecondsSinceEpoch.toString();
+      final orderData = <String, dynamic>{
+        "userId": user?.uid ?? "",
+        "userEmail": user?.email ?? "",
         "customerName": nameController.text.trim(),
         "phone": phoneController.text.trim(),
         "address": receiveType == "pickup"
             ? (selectedPharmacyAddress ?? "")
             : addressController.text.trim(),
+        "deliveryAddress": addressController.text.trim(),
         "totalPrice": widget.totalPrice,
         "status": "pending",
         "createdAt": Timestamp.now(),
         "receiveType": receiveType,
+        "fulfillmentPharmacyId":
+            receiveType == "pickup" ? selectedPharmacyId : "pharmacy_1",
+        "fulfillmentPharmacyName":
+            receiveType == "pickup" ? selectedPharmacyName : "Long Châu Quận 1",
         "medicines": medicinesList,
       };
 
       if (receiveType == "pickup") {
         orderData["pickupPharmacyId"] = selectedPharmacyId;
         orderData["pickupPharmacyName"] = selectedPharmacyName;
+      } else {
+        orderData["pickupPharmacyId"] = "pharmacy_1";
+        orderData["pickupPharmacyName"] = "Long Châu Quận 1";
       }
 
       await FirebaseFirestore.instance
@@ -194,37 +210,49 @@ class _CheckoutScreenState
       CartService.instance.clear();
 
       if (!mounted) return;
-      Navigator.pop(context); // Tắt loading dialog
-
+      Navigator.pop(context);
       Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => QRScreen(
-            orderId: orderId,
-          ),
-        ),
+        MaterialPageRoute(builder: (_) => QRScreen(orderId: orderId)),
       );
     } catch (e) {
-      if (mounted) Navigator.pop(context); // Tắt loading dialog
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Lỗi tạo đơn: $e")),
-      );
+      if (mounted) Navigator.pop(context);
+      showMessage("Lỗi tạo đơn: $e");
     }
+  }
+
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void goHome() {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => HomeScreen()),
+      (_) => false,
+    );
   }
 
   Widget buildInput({
     required TextEditingController controller,
     required String label,
     required IconData icon,
+    TextInputType? keyboardType,
+    int maxLines = 1,
   }) {
     return TextField(
       controller: controller,
+      keyboardType: keyboardType,
+      maxLines: maxLines,
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon),
-        border: OutlineInputBorder(
-          borderRadius:
-          BorderRadius.circular(12),
+        prefixIcon: Icon(icon, color: primaryBlue),
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: primaryBlue, width: 1.4),
         ),
       ),
     );
@@ -232,258 +260,276 @@ class _CheckoutScreenState
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
+      backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(
-        title:
-        const Text("Xác nhận đơn thuốc"),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        foregroundColor: primaryBlue,
+        actions: [
+          IconButton(
+            tooltip: "Về trang chủ",
+            onPressed: goHome,
+            icon: const Icon(Icons.home_rounded),
+          ),
+        ],
+        title: const Text(
+          "Xác nhận đơn",
+          style: TextStyle(color: primaryBlue, fontWeight: FontWeight.bold),
+        ),
       ),
-
-      body: SingleChildScrollView(
-        padding:
-        const EdgeInsets.all(16),
-
-        child: Column(
-          crossAxisAlignment:
-          CrossAxisAlignment.start,
-          children: [
-
-            buildInput(
-              controller: nameController,
-              label: "Họ và tên",
-              icon: Icons.person,
-            ),
-
-            const SizedBox(height: 15),
-
-            buildInput(
-              controller: phoneController,
-              label: "Số điện thoại",
-              icon: Icons.phone,
-            ),
-
-            const SizedBox(height: 15),
-
-            if (receiveType == "delivery")
-              buildInput(
-                controller:
-                addressController,
-                label:
-                "Địa chỉ nhận thuốc",
-                icon:
-                Icons.location_on,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (loadingUserInfo) ...[
+                const LinearProgressIndicator(minHeight: 2),
+                const SizedBox(height: 14),
+              ],
+              const Text(
+                "Thông tin người nhận",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
+              const SizedBox(height: 6),
+              Text(
+                "Thông tin được điền từ hồ sơ, bạn có thể chỉnh sửa trước khi xác nhận.",
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              buildInput(
+                controller: nameController,
+                label: "Họ và tên",
+                icon: Icons.person_outline,
+              ),
+              const SizedBox(height: 14),
+              buildInput(
+                controller: phoneController,
+                label: "Số điện thoại",
+                icon: Icons.phone_outlined,
+                keyboardType: TextInputType.phone,
+              ),
+              const SizedBox(height: 14),
+              if (receiveType == "delivery")
+                buildInput(
+                  controller: addressController,
+                  label: "Địa chỉ nhận thuốc",
+                  icon: Icons.location_on_outlined,
+                  maxLines: 2,
+                ),
+              const SizedBox(height: 20),
+              const Text(
+                "Chọn hình thức nhận thuốc",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              _ReceiveOption(
+                value: "delivery",
+                groupValue: receiveType,
+                icon: Icons.local_shipping_outlined,
+                title: "Giao hàng tận nơi",
+                subtitle: "Nhận thuốc tại địa chỉ của bạn",
+                onChanged: (value) => setState(() => receiveType = value),
+              ),
+              const SizedBox(height: 10),
+              _ReceiveOption(
+                value: "pickup",
+                groupValue: receiveType,
+                icon: Icons.storefront_outlined,
+                title: "Nhận tại hiệu thuốc",
+                subtitle: "Tìm hiệu thuốc Long Châu gần nhất",
+                onChanged: (value) => setState(() => receiveType = value),
+              ),
+              if (receiveType == "pickup") ...[
+                const SizedBox(height: 14),
+                _SelectedPharmacyCard(
+                  name: selectedPharmacyName,
+                  address: selectedPharmacyAddress,
+                  onSelect: () async {
+                    final result = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            const PharmacyListScreen(isSelectionMode: true),
+                      ),
+                    );
 
-            if (receiveType == "pickup") ...[
-              const SizedBox(height: 15),
+                    if (result is Map) {
+                      setState(() {
+                        selectedPharmacyId = result["id"];
+                        selectedPharmacyName = result["name"];
+                        selectedPharmacyAddress = result["address"];
+                      });
+                    }
+                  },
+                ),
+              ],
+              const SizedBox(height: 20),
               Container(
-                width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
-                      blurRadius: 6,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE5EAF3)),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.store_rounded, color: Colors.green.shade600),
-                        const SizedBox(width: 8),
-                        const Text(
-                          "Nhà thuốc nhận thuốc",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    if (selectedPharmacyId == null)
-                      const Text(
-                        "Chưa chọn hiệu thuốc nhận. Vui lòng bấm chọn bên dưới.",
-                        style: TextStyle(color: Colors.orange, fontSize: 13),
-                      )
-                    else ...[
-                      Text(
-                        selectedPharmacyName ?? "",
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        selectedPharmacyAddress ?? "",
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final result = await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const PharmacyListScreen(
-                                isSelectionMode: true,
-                              ),
-                            ),
-                          );
-                          if (result != null && result is Map) {
-                            setState(() {
-                              selectedPharmacyId = result["id"];
-                              selectedPharmacyName = result["name"];
-                              selectedPharmacyAddress = result["address"];
-                            });
-                          }
-                        },
-                        icon: const Icon(Icons.search_rounded),
-                        label: Text(
-                          selectedPharmacyId == null
-                              ? "Tìm & chọn chi nhánh"
-                              : "Thay đổi chi nhánh",
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.green.shade700,
-                          side: BorderSide(color: Colors.green.shade200),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 25),
-
-            const Text(
-              "Hình thức nhận thuốc",
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight:
-                FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 10),
-
-            Card(
-              child: RadioListTile(
-                value: "delivery",
-                groupValue: receiveType,
-                title: const Text(
-                  "Giao tận nơi",
-                ),
-                subtitle: const Text(
-                  "Thuốc được giao đến địa chỉ của bạn",
-                ),
-                onChanged: (value) {
-                  setState(() {
-                    receiveType =
-                        value.toString();
-                  });
-                },
-              ),
-            ),
-
-            Card(
-              child: RadioListTile(
-                value: "pickup",
-                groupValue: receiveType,
-                title: const Text(
-                  "Nhận tại hiệu thuốc",
-                ),
-                subtitle: const Text(
-                  "Đến chi nhánh để nhận thuốc",
-                ),
-                onChanged: (value) {
-                  setState(() {
-                    receiveType =
-                        value.toString();
-                  });
-                },
-              ),
-            ),
-
-            const SizedBox(height: 25),
-
-            Card(
-              elevation: 3,
-              child: Padding(
-                padding:
-                const EdgeInsets.all(16),
                 child: Row(
                   children: [
                     const Text(
                       "Tổng thanh toán",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight:
-                        FontWeight.bold,
-                      ),
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
-
                     const Spacer(),
-
                     Text(
                       "${widget.totalPrice} đ",
-                      style:
-                      const TextStyle(
-                        fontSize: 24,
-                        color:
-                        Colors.green,
-                        fontWeight:
-                        FontWeight.bold,
+                      style: const TextStyle(
+                        color: primaryGreen,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-
-            const SizedBox(height: 30),
-
-            SizedBox(
-              width: double.infinity,
-              height: 55,
-              child: ElevatedButton.icon(
-                icon: Icon(
-                  receiveType == "pickup"
-                      ? Icons.check_circle_outline
-                      : Icons.qr_code,
-                ),
-                label: Text(
-                  receiveType == "pickup"
-                      ? "Xác nhận đặt đơn"
-                      : "Thanh toán QR",
-                  style:
-                  const TextStyle(
-                    fontSize: 18,
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: submitOrder,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryBlue,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    receiveType == "pickup" ? "Xác nhận" : "Tạo mã QR",
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                 ),
-                onPressed: submitOrder,
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReceiveOption extends StatelessWidget {
+  const _ReceiveOption({
+    required this.value,
+    required this.groupValue,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onChanged,
+  });
+
+  final String value;
+  final String groupValue;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => onChanged(value),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: groupValue == value
+                ? const Color(0xFF0052CC)
+                : const Color(0xFFE5EAF3),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: const Color(0xFF00B050)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            Radio<String>(
+              value: value,
+              groupValue: groupValue,
+              onChanged: (value) {
+                if (value != null) onChanged(value);
+              },
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SelectedPharmacyCard extends StatelessWidget {
+  const _SelectedPharmacyCard({
+    required this.name,
+    required this.address,
+    required this.onSelect,
+  });
+
+  final String? name;
+  final String? address;
+  final VoidCallback onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5EAF3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            name ?? "Chưa chọn chi nhánh",
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            address ?? "Chọn hiệu thuốc nhận đơn gần bạn",
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onSelect,
+              icon: const Icon(Icons.search_rounded),
+              label: Text(name == null ? "Tìm chi nhánh" : "Đổi chi nhánh"),
+            ),
+          ),
+        ],
       ),
     );
   }

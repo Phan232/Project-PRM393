@@ -1,169 +1,151 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import '../prescription/prescription_detail_screen.dart';
+import '../cart/cart_screen.dart';
+import '../models/cart_item.dart';
+import '../services/cart_service.dart';
 
 class SuggestMedicineScreen extends StatelessWidget {
+  const SuggestMedicineScreen({super.key, required this.symptom});
+
   final String symptom;
 
-  const SuggestMedicineScreen({
-    super.key,
-    required this.symptom,
-  });
+  static const Color primaryBlue = Color(0xFF0052CC);
+  static const Color primaryGreen = Color(0xFF00B050);
+
+  void addToCart(
+    BuildContext context,
+    String id,
+    Map<String, dynamic> data,
+  ) {
+    CartService.instance.addItem(
+      CartItem(
+        id: id,
+        name: data["name"] ?? "",
+        price: int.tryParse("${data["price"] ?? 0}") ?? 0,
+      ),
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text("Đã thêm ${data["name"] ?? "thuốc"} vào giỏ")),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final Color primaryGreen = const Color(0xFF00B050);
-    final Color primaryBlue = const Color(0xFF0052CC);
-
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        centerTitle: true,
-        iconTheme: IconThemeData(color: primaryBlue),
+        foregroundColor: primaryBlue,
         title: Text(
-          "Tư Vấn: $symptom",
-          style: TextStyle(
+          "Gợi ý cho: $symptom",
+          style: const TextStyle(
             color: primaryBlue,
             fontWeight: FontWeight.bold,
-            fontSize: 18,
           ),
         ),
+        actions: [
+          IconButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CartScreen()),
+              );
+            },
+            icon: const Icon(Icons.shopping_cart_rounded),
+          ),
+        ],
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
-            .collection("prescriptions")
-            .where(
-              "symptoms",
-              arrayContains: symptom,
-            )
+            .collection("medicines")
+            .where("symptoms", arrayContains: symptom)
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
 
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.search_off_rounded,
-                    size: 64,
-                    color: Colors.grey.shade400,
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    "Không tìm thấy đơn thuốc tư vấn phù hợp",
-                    style: TextStyle(
-                      color: Colors.grey,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    "Vui lòng thử tìm kiếm với một triệu chứng khác",
-                    style: TextStyle(color: Colors.grey, fontSize: 13),
-                  ),
-                ],
+          final medicines = snapshot.data?.docs ?? [];
+          if (medicines.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  "Chưa có thuốc gợi ý phù hợp. Bạn có thể thử triệu chứng khác hoặc xem danh sách thuốc.",
+                  textAlign: TextAlign.center,
+                ),
               ),
             );
           }
 
-          final prescriptions = snapshot.data!.docs;
-
           return ListView.builder(
             padding: const EdgeInsets.all(16),
-            itemCount: prescriptions.length,
             physics: const BouncingScrollPhysics(),
+            itemCount: medicines.length,
             itemBuilder: (context, index) {
-              final data = prescriptions[index].data() as Map<String, dynamic>;
-
-              final medicineIds = List<String>.from(
-                data["medicineIds"] ?? [],
-              );
+              final doc = medicines[index];
+              final data = doc.data() as Map<String, dynamic>;
 
               return Container(
-                margin: const EdgeInsets.only(bottom: 14),
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
+                  border: Border.all(color: const Color(0xFFE5EAF3)),
+                ),
+                child: Row(
+                  children: [
+                    const CircleAvatar(
+                      backgroundColor: Color(0xFFE6F7ED),
+                      child: Icon(
+                        Icons.medication_rounded,
+                        color: primaryGreen,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            data["name"] ?? "",
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF1F2937),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            data["description"] ?? "",
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.grey.shade600),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            "${data["price"] ?? 0} đ",
+                            style: const TextStyle(
+                              color: primaryGreen,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: "Thêm vào giỏ",
+                      onPressed: () => addToCart(context, doc.id, data),
+                      icon: const Icon(
+                        Icons.add_shopping_cart_rounded,
+                        color: primaryBlue,
+                      ),
                     ),
                   ],
-                  border: Border.all(color: Colors.grey.shade100),
-                ),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  leading: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: primaryGreen.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.medical_services_rounded,
-                      color: primaryGreen,
-                      size: 26,
-                    ),
-                  ),
-                  title: Text(
-                    data["name"] ?? "",
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: Color(0xFF1F2937),
-                    ),
-                  ),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 6.0),
-                    child: Row(
-                      children: [
-                        Icon(Icons.inventory_2_outlined, size: 14, color: Colors.grey.shade500),
-                        const SizedBox(width: 4),
-                        Text(
-                          "Số loại thuốc: ${medicineIds.length}",
-                          style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                  trailing: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryBlue,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    ),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PrescriptionDetailScreen(
-                            medicineIds: medicineIds,
-                            prescriptionName: data["name"],
-                          ),
-                        ),
-                      );
-                    },
-                    child: const Text(
-                      "Xem chi tiết",
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                  ),
                 ),
               );
             },

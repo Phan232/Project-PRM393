@@ -11,7 +11,8 @@ class AggregationManagementScreen extends StatefulWidget {
 }
 
 class _AggregationManagementScreenState
-    extends State<AggregationManagementScreen> with SingleTickerProviderStateMixin {
+    extends State<AggregationManagementScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final AuthService _authService = AuthService();
   String _myPharmacyId = "pharmacy_1";
@@ -44,10 +45,14 @@ class _AggregationManagementScreenState
 
   // Cập nhật trạng thái gom của một mặt hàng cụ thể trong đơn hàng
   Future<void> _updateMedicineSupplyStatus(
-      String orderId, String medicineId, String newStatus) async {
+    String orderId,
+    String medicineId,
+    String newStatus,
+  ) async {
     try {
-      DocumentReference orderRef =
-          FirebaseFirestore.instance.collection("orders").doc(orderId);
+      DocumentReference orderRef = FirebaseFirestore.instance
+          .collection("orders")
+          .doc(orderId);
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         DocumentSnapshot snapshot = await transaction.get(orderRef);
@@ -90,10 +95,9 @@ class _AggregationManagementScreenState
 
   // Cập nhật trạng thái toàn bộ đơn hàng
   Future<void> _updateOrderStatus(String orderId, String status) async {
-    await FirebaseFirestore.instance
-        .collection("orders")
-        .doc(orderId)
-        .update({"status": status});
+    await FirebaseFirestore.instance.collection("orders").doc(orderId).update({
+      "status": status,
+    });
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -119,9 +123,7 @@ class _AggregationManagementScreenState
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     return Scaffold(
@@ -143,10 +145,7 @@ class _AggregationManagementScreenState
           unselectedLabelColor: Colors.grey,
           indicatorColor: primaryGreen,
           tabs: const [
-            Tab(
-              icon: Icon(Icons.store_rounded),
-              text: "Đơn Nhận Tại Đây",
-            ),
+            Tab(icon: Icon(Icons.store_rounded), text: "Đơn Nhận Tại Đây"),
             Tab(
               icon: Icon(Icons.local_shipping_rounded),
               text: "Yêu Cầu Cấp Thuốc",
@@ -156,10 +155,7 @@ class _AggregationManagementScreenState
       ),
       body: TabBarView(
         controller: _tabController,
-        children: [
-          _buildMyPickupOrdersTab(),
-          _buildMySupplyRequestsTab(),
-        ],
+        children: [_buildMyPickupOrdersTab(), _buildMySupplyRequestsTab()],
       ),
     );
   }
@@ -183,7 +179,11 @@ class _AggregationManagementScreenState
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey.shade400),
+                Icon(
+                  Icons.inventory_2_outlined,
+                  size: 64,
+                  color: Colors.grey.shade400,
+                ),
                 const SizedBox(height: 12),
                 Text(
                   "Không có đơn hàng nào đăng ký nhận tại quầy này",
@@ -208,11 +208,15 @@ class _AggregationManagementScreenState
 
             return Card(
               margin: const EdgeInsets.only(bottom: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               elevation: 2,
               child: ExpansionTile(
                 leading: CircleAvatar(
-                  backgroundColor: allReady ? Colors.green.shade50 : Colors.orange.shade50,
+                  backgroundColor: allReady
+                      ? Colors.green.shade50
+                      : Colors.orange.shade50,
                   child: Icon(
                     allReady ? Icons.check_circle : Icons.hourglass_empty,
                     color: allReady ? Colors.green : Colors.orange,
@@ -220,18 +224,28 @@ class _AggregationManagementScreenState
                 ),
                 title: Text(
                   "Đơn: ${doc.id}",
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
-                subtitle: Text("Khách hàng: ${data["customerName"] ?? 'N/A'} • ${data["phone"] ?? ''}"),
+                subtitle: Text(
+                  "Khách hàng: ${data["customerName"] ?? 'N/A'} • ${data["phone"] ?? ''}",
+                ),
                 children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Divider(),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 4,
+                          alignment: WrapAlignment.spaceBetween,
                           children: [
                             Text(
                               "Trạng thái đơn: ${orderStatus.toUpperCase()}",
@@ -240,26 +254,34 @@ class _AggregationManagementScreenState
                                 color: orderStatus == "completed"
                                     ? Colors.green
                                     : orderStatus == "preparing"
-                                        ? Colors.blue
-                                        : Colors.orange,
+                                    ? Colors.blue
+                                    : Colors.orange,
                               ),
                             ),
                             Text(
                               "Tổng tiền: ${data["totalPrice"] ?? 0} đ",
-                              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.green,
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 12),
                         const Text(
                           "Danh sách thuốc & Nguồn cung ứng:",
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                         const SizedBox(height: 8),
                         ...medicines.map((med) {
-                          String supplyStatus = med["supplyStatus"] ?? "available";
+                          String supplyStatus =
+                              med["supplyStatus"] ?? "available";
                           String supplyName = med["supplyPharmacyName"] ?? "";
-                          bool isLocal = med["supplyPharmacyId"] == _myPharmacyId;
+                          bool isLocal =
+                              med["supplyPharmacyId"] == _myPharmacyId;
 
                           Color statusColor = Colors.green;
                           String statusText = "Sẵn có tại quầy";
@@ -286,18 +308,26 @@ class _AggregationManagementScreenState
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         "${med["name"]} (SL: ${med["quantity"]})",
-                                        style: const TextStyle(fontWeight: FontWeight.w600),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                       const SizedBox(height: 4),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
                                         decoration: BoxDecoration(
-                                          color: statusColor.withOpacity(0.1),
-                                          borderRadius: BorderRadius.circular(4),
+                                          color: statusColor.withValues(alpha: 0.1),
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
                                         ),
                                         child: Text(
                                           statusText,
@@ -311,16 +341,21 @@ class _AggregationManagementScreenState
                                     ],
                                   ),
                                 ),
-                                if (!isLocal && supplyStatus == "pending_transfer")
+                                if (!isLocal &&
+                                    supplyStatus == "pending_transfer")
                                   ElevatedButton(
-                                    onPressed: () => _updateMedicineSupplyStatus(
-                                      doc.id,
-                                      med["medicineId"],
-                                      "transferred",
-                                    ),
+                                    onPressed: () =>
+                                        _updateMedicineSupplyStatus(
+                                          doc.id,
+                                          med["medicineId"],
+                                          "transferred",
+                                        ),
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: primaryGreen,
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
                                       minimumSize: Size.zero,
                                     ),
                                     child: const Text("Xác nhận đã nhận"),
@@ -337,19 +372,25 @@ class _AggregationManagementScreenState
                               if (orderStatus == "pending")
                                 Expanded(
                                   child: ElevatedButton.icon(
-                                    onPressed: () => _updateOrderStatus(doc.id, "preparing"),
+                                    onPressed: () =>
+                                        _updateOrderStatus(doc.id, "preparing"),
                                     icon: const Icon(Icons.play_arrow),
                                     label: const Text("Chuẩn bị thuốc"),
-                                    style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.blue,
+                                    ),
                                   ),
                                 ),
                               if (orderStatus == "preparing")
                                 Expanded(
                                   child: ElevatedButton.icon(
-                                    onPressed: () => _updateOrderStatus(doc.id, "completed"),
+                                    onPressed: () =>
+                                        _updateOrderStatus(doc.id, "completed"),
                                     icon: const Icon(Icons.done_all),
                                     label: const Text("Hoàn thành giao thuốc"),
-                                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.green,
+                                    ),
                                   ),
                                 ),
                             ],
@@ -385,7 +426,11 @@ class _AggregationManagementScreenState
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.check_circle_outline, size: 64, color: Colors.grey.shade400),
+                Icon(
+                  Icons.check_circle_outline,
+                  size: 64,
+                  color: Colors.grey.shade400,
+                ),
                 const SizedBox(height: 12),
                 Text(
                   "Không có yêu cầu cấp thuốc nào từ chi nhánh khác",
@@ -402,7 +447,8 @@ class _AggregationManagementScreenState
         for (var doc in snapshot.data!.docs) {
           final data = doc.data() as Map<String, dynamic>;
           final medicines = data["medicines"] as List<dynamic>? ?? [];
-          final pickupPharmacyName = data["pickupPharmacyName"] ?? "Chi nhánh nhận";
+          final pickupPharmacyName =
+              data["pickupPharmacyName"] ?? "Chi nhánh nhận";
           final pickupPharmacyId = data["pickupPharmacyId"] ?? "";
 
           // Chúng ta chỉ cấp hàng nếu không phải điểm nhận của chính mình
@@ -429,11 +475,18 @@ class _AggregationManagementScreenState
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.done_all_rounded, size: 64, color: Colors.green.withOpacity(0.5)),
+                Icon(
+                  Icons.done_all_rounded,
+                  size: 64,
+                  color: Colors.green.withValues(alpha: 0.5),
+                ),
                 const SizedBox(height: 12),
                 Text(
                   "Tuyệt vời! Đã hoàn thành mọi yêu cầu cung ứng",
-                  style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -448,7 +501,9 @@ class _AggregationManagementScreenState
 
             return Card(
               margin: const EdgeInsets.only(bottom: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(
@@ -465,22 +520,35 @@ class _AggregationManagementScreenState
                         children: [
                           Text(
                             "${req["name"]}",
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             "Số lượng: ${req["quantity"]}",
-                            style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             "Gửi đến: ${req["pickupPharmacyName"]}",
-                            style: TextStyle(color: Colors.blue.shade800, fontSize: 13, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              color: Colors.blue.shade800,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             "Thuộc đơn hàng: ${req["orderId"]}",
-                            style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                            style: TextStyle(
+                              color: Colors.grey.shade500,
+                              fontSize: 12,
+                            ),
                           ),
                         ],
                       ),
@@ -495,7 +563,10 @@ class _AggregationManagementScreenState
                       label: const Text("Gửi thuốc"),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.deepOrange,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
                       ),
                     ),
                   ],

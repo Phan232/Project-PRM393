@@ -1,82 +1,353 @@
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import '../symptom/symptom_screen.dart';
+import '../medicine/medicine_list_screen.dart';
+import '../medicine/purchase_options_screen.dart';
+import '../pharmacy/pharmacy_list_screen.dart';
 import '../profile/profile_screen.dart';
-import '../cart/cart_screen.dart';
 import '../screens/history_screen.dart';
+import '../services/auth_service.dart';
 
 class HomeScreen extends StatelessWidget {
   HomeScreen({super.key});
 
-  final List<Map<String, dynamic>> categories = [
-    {
-      "name": "Thuốc cảm cúm",
-      "icon": Icons.sick_rounded,
-      "color": Color(0xFFE6F0FF),
-      "iconColor": Color(0xFF0052CC),
-    },
-    {
-      "name": "Thuốc đau đầu",
-      "icon": Icons.psychology_rounded,
-      "color": Color(0xFFFFF0E6),
-      "iconColor": Color(0xFFFF7A00),
-    },
-    {
-      "name": "Tiêu hóa",
-      "icon": Icons.health_and_safety_rounded,
-      "color": Color(0xFFE6F7ED),
-      "iconColor": Color(0xFF00B050),
-    },
-    {
-      "name": "Vitamin",
-      "icon": Icons.local_pharmacy_rounded,
-      "color": Color(0xFFFFF9E6),
-      "iconColor": Color(0xFFD4A000),
-    },
+  static const Color primaryBlue = Color(0xFF1754C8);
+  static const Color primaryGreen = Color(0xFF11A05D);
+  static const Color pageBg = Color(0xFFF8FAFE);
+  static const Color borderColor = Color(0xFFE1E8F5);
+  static const Color textDark = Color(0xFF111827);
+  static const Color textMuted = Color(0xFF6B7280);
+
+  final List<_CategoryItem> categories = const [
+    _CategoryItem(
+      title: "Thuốc cảm\ncúm",
+      icon: Icons.medication_liquid_rounded,
+      color: Color(0xFFEAF3FF),
+      iconColor: Color(0xFF1754C8),
+    ),
+    _CategoryItem(
+      title: "Thuốc đau\nđầu",
+      icon: Icons.health_and_safety_rounded,
+      color: Color(0xFFEAF8EF),
+      iconColor: Color(0xFF11A05D),
+    ),
+    _CategoryItem(
+      title: "Tiêu hóa",
+      icon: Icons.restaurant_rounded,
+      color: Color(0xFFFFF2E8),
+      iconColor: Color(0xFFE56A24),
+    ),
+    _CategoryItem(
+      title: "Vitamin &\nkhoáng chất",
+      icon: Icons.inventory_2_rounded,
+      color: Color(0xFFFFF4DF),
+      iconColor: Color(0xFFE0A11B),
+    ),
   ];
 
-  Widget buildMenu(
-    BuildContext context,
-    IconData icon,
-    String title,
-    Color bg,
-    Color iconColor,
-    VoidCallback onTap,
-  ) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Column(
-          children: [
-            Container(
-              height: 60,
-              width: 60,
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: [
-                  BoxShadow(
-                    color: iconColor.withOpacity(0.1),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
+  @override
+  Widget build(BuildContext context) {
+    final authService = AuthService();
+    final user = authService.currentUser;
+
+    return Scaffold(
+      backgroundColor: pageBg,
+      body: SafeArea(
+        child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: user == null
+              ? null
+              : FirebaseFirestore.instance
+                  .collection("users")
+                  .doc(user.uid)
+                  .snapshots(),
+          builder: (context, snapshot) {
+            final data = snapshot.data?.data() ?? {};
+            final displayName = (data["name"] ?? "Nguyễn Văn A").toString();
+            final avatarPath = (data["avatarPath"] ?? "").toString();
+
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Header(
+                    displayName: displayName,
+                    avatarPath: avatarPath,
+                    onProfileTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  _SearchBox(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            const MedicineListScreen(autofocusSearch: true),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  Row(
+                    children: [
+                      _QuickAction(
+                        label: "Mua thuốc\ntheo bệnh",
+                        icon: Icons.local_pharmacy_rounded,
+                        accent: primaryGreen,
+                        selected: true,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const PurchaseOptionsScreen(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      _QuickAction(
+                        label: "Đơn thuốc\ncủa tôi",
+                        icon: Icons.receipt_long_rounded,
+                        accent: primaryBlue,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const HistoryScreen(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      _QuickAction(
+                        label: "Lịch sử\nđơn",
+                        icon: Icons.history_rounded,
+                        accent: primaryBlue,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const HistoryScreen(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      _QuickAction(
+                        label: "Hồ sơ\ncá nhân",
+                        icon: Icons.person_outline_rounded,
+                        accent: primaryBlue,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const ProfileScreen(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  _PharmacyBanner(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const PharmacyListScreen(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        "Danh mục thuốc",
+                        style: TextStyle(
+                          color: textDark,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const PurchaseOptionsScreen(),
+                          ),
+                        ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: primaryBlue,
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(68, 32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          "Xem tất cả",
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (int i = 0; i < categories.length; i++) ...[
+                        Expanded(child: _CategoryTile(item: categories[i])),
+                        if (i != categories.length - 1) const SizedBox(width: 10),
+                      ],
+                    ],
                   ),
                 ],
               ),
-              child: Icon(
-                icon,
-                color: iconColor,
-                size: 28,
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.displayName,
+    required this.avatarPath,
+    required this.onProfileTap,
+  });
+
+  final String displayName;
+  final String avatarPath;
+  final VoidCallback onProfileTap;
+
+  ImageProvider? get avatarImage {
+    if (avatarPath.isEmpty) return null;
+    final file = File(avatarPath);
+    if (!file.existsSync()) return null;
+    return FileImage(file);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: onProfileTap,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: HomeScreen.primaryBlue,
+                backgroundImage: avatarImage,
+                child: avatarImage == null
+                    ? const Icon(
+                        Icons.person_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      )
+                    : null,
               ),
+              Positioned(
+                right: -1,
+                bottom: -1,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: HomeScreen.primaryBlue,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: const Icon(
+                    Icons.check,
+                    color: Colors.white,
+                    size: 8,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GestureDetector(
+            onTap: onProfileTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  "Xin chào,",
+                  style: TextStyle(
+                    color: HomeScreen.textMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                Text(
+                  displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: HomeScreen.textDark,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF374151),
+          ),
+        ),
+        IconButton(
+          onPressed: () {},
+          icon: const Icon(Icons.notifications_none_rounded),
+          color: HomeScreen.primaryBlue,
+          iconSize: 28,
+          tooltip: "Thông báo",
+        ),
+      ],
+    );
+  }
+}
+
+class _SearchBox extends StatelessWidget {
+  const _SearchBox({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: HomeScreen.borderColor),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.search_rounded,
+              color: HomeScreen.primaryBlue,
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                "Tìm thuốc, bệnh, triệu chứng...",
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.grey.shade500,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -84,375 +355,233 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    required this.label,
+    required this.icon,
+    required this.accent,
+    required this.onTap,
+    this.selected = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color accent;
+  final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
-    final Color primaryGreen = const Color(0xFF00B050);
-    final Color primaryBlue = const Color(0xFF0052CC);
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: primaryGreen,
-        child: const Icon(
-          Icons.shopping_cart,
-          color: Colors.white,
-        ),
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const CartScreen(),
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Column(
+          children: [
+            Container(
+              height: 54,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: selected
+                      ? HomeScreen.primaryGreen.withValues(alpha: 0.38)
+                      : HomeScreen.borderColor,
+                  width: selected ? 1.5 : 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.035),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Icon(icon, color: accent, size: 30),
+              ),
             ),
-          );
-        },
+            const SizedBox(height: 9),
+            SizedBox(
+              height: 30,
+              child: Center(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: HomeScreen.textDark,
+                    fontSize: 10.5,
+                    height: 1.25,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    );
+  }
+}
+
+class _PharmacyBanner extends StatelessWidget {
+  const _PharmacyBanner({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        height: 86,
+        decoration: BoxDecoration(
+          color: const Color(0xFFDDEBFF),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFC8DFFF)),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Stack(
             children: [
-              // HEADER GRADIENT
-              Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [primaryBlue, primaryBlue.withOpacity(0.85)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: const BorderRadius.only(
-                    bottomLeft: Radius.circular(32),
-                    bottomRight: Radius.circular(32),
+              Positioned(
+                right: -28,
+                bottom: -34,
+                child: Container(
+                  width: 128,
+                  height: 128,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.38),
+                    shape: BoxShape.circle,
                   ),
                 ),
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
+              ),
+              const Positioned(
+                right: 18,
+                bottom: 13,
+                child: Icon(
+                  Icons.location_on_rounded,
+                  color: Colors.red,
+                  size: 58,
+                  shadows: [
+                    Shadow(
+                      color: Color(0x66000000),
+                      blurRadius: 4,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 18, 104, 16),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: const BoxDecoration(
-                            color: Colors.white24,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const CircleAvatar(
-                            radius: 22,
-                            backgroundColor: Colors.white,
-                            child: Icon(Icons.person, color: Color(0xFF0052CC), size: 26),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "Xin chào 👋",
-                                style: TextStyle(color: Colors.white70, fontSize: 13),
-                              ),
-                              Text(
-                                "Khách hàng mẫu",
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 17,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.shopping_bag_outlined, color: Colors.white),
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const CartScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.notifications_none_rounded, color: Colors.white),
-                          onPressed: () {},
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 25),
-                    
-                    // SEARCH BAR Inside Header
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const SymptomScreen(),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(24),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.06),
-                              blurRadius: 10,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.search_rounded, color: Colors.grey.shade400),
-                            const SizedBox(width: 12),
-                            Text(
-                              "Tìm thuốc, bệnh lý, triệu chứng...",
-                              style: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // QUICK MENUS
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.02),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      buildMenu(
-                        context,
-                        Icons.medication_liquid_rounded,
-                        "Mua thuốc",
-                        const Color(0xFFE6F7ED),
-                        primaryGreen,
-                        () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const SymptomScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                      buildMenu(
-                        context,
-                        Icons.receipt_long_rounded,
-                        "Lịch sử đơn",
-                        const Color(0xFFFFF0E6),
-                        Colors.orange,
-                        () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const HistoryScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                      buildMenu(
-                        context,
-                        Icons.person_pin_rounded,
-                        "Hồ sơ",
-                        const Color(0xFFE6F0FF),
-                        primaryBlue,
-                        () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const ProfileScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // BANNER HEALTH SYSTEM
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Container(
-                  height: 120,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [const Color(0xFFE6F7ED), Colors.white],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: primaryGreen.withOpacity(0.15)),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: primaryGreen.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  "TIỆN LỢI & AN TOÀN",
-                                  style: TextStyle(
-                                    color: primaryGreen,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                "Đặt Thuốc Online Nhanh",
-                                style: TextStyle(
-                                  color: primaryBlue,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const Text(
-                                "Hỗ trợ tự động gom đơn liên chi nhánh",
-                                style: TextStyle(fontSize: 11, color: Colors.black54),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          Icons.local_hospital_rounded,
-                          color: primaryGreen,
-                          size: 56,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // DANH MỤC THUỐC
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      "Danh mục thuốc mẫu",
+                    Text(
+                      "Tìm Nhà thuốc",
                       style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                        color: Color(0xFF1F2937),
+                        color: HomeScreen.primaryBlue,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    TextButton(
-                      onPressed: () {},
-                      child: Text(
-                        "Xem tất cả",
-                        style: TextStyle(color: primaryBlue, fontWeight: FontWeight.bold),
+                    SizedBox(height: 5),
+                    Text(
+                      "LONG CHÂU gần nhất",
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: HomeScreen.primaryBlue,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ],
                 ),
               ),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: categories.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 1.6,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                  ),
-                  itemBuilder: (_, index) {
-                    final item = categories[index];
-
-                    return Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.01),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: item["color"],
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              item["icon"],
-                              color: item["iconColor"],
-                              size: 26,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              item["name"],
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                                color: Color(0xFF374151),
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 30),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+class _CategoryTile extends StatelessWidget {
+  const _CategoryTile({required this.item});
+
+  final _CategoryItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const PurchaseOptionsScreen()),
+      ),
+      borderRadius: BorderRadius.circular(12),
+      child: Column(
+        children: [
+          Container(
+            height: 54,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.035),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Center(
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: item.color,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(item.icon, color: item.iconColor, size: 22),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            item.title,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: HomeScreen.textDark,
+              fontSize: 10.5,
+              height: 1.25,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryItem {
+  const _CategoryItem({
+    required this.title,
+    required this.icon,
+    required this.color,
+    required this.iconColor,
+  });
+
+  final String title;
+  final IconData icon;
+  final Color color;
+  final Color iconColor;
 }
