@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import '../utils/currency_formatter.dart';
+import 'pharmacy_notifications_screen.dart';
 
 class PharmacyHomeScreen extends StatefulWidget {
   const PharmacyHomeScreen({super.key});
@@ -76,6 +78,23 @@ class _PharmacyHomeScreenState extends State<PharmacyHomeScreen> {
             fontSize: 18,
           ),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(
+              Icons.notifications_none_rounded,
+              color: primaryGreen,
+            ),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const PharmacyNotificationsScreen(),
+                ),
+              );
+            },
+            tooltip: 'Thông báo',
+          ),
+        ],
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
@@ -241,7 +260,7 @@ class _MedicineInventoryCard extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      "$price đ",
+                      CurrencyFormatter.format(int.tryParse(price.toString()) ?? 0),
                       style: const TextStyle(
                         color: Color(0xFF00B050),
                         fontSize: 15,

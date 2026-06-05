@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/order.dart';
 import '../prescription/checkout_screen.dart';
 import '../services/cart_service.dart';
+import '../utils/currency_formatter.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
@@ -107,7 +108,7 @@ class _CartScreenState extends State<CartScreen> {
                                       ),
                                       const SizedBox(width: 12),
                                       Text(
-                                        "${item.total} đ",
+                                        CurrencyFormatter.format(item.total),
                                         style: const TextStyle(
                                           color: primaryGreen,
                                           fontWeight: FontWeight.w800,
@@ -168,7 +169,9 @@ class _CartScreenState extends State<CartScreen> {
                             ),
                             const Spacer(),
                             Text(
-                              "${CartService.instance.totalPrice} đ",
+                              CurrencyFormatter.format(
+                                CartService.instance.totalPrice,
+                              ),
                               style: const TextStyle(
                                 color: primaryGreen,
                                 fontSize: 20,

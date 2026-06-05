@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../services/auth_service.dart';
+import '../utils/currency_formatter.dart';
 
 class ProcessOrderScreen extends StatefulWidget {
   const ProcessOrderScreen({super.key});
@@ -39,14 +40,21 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
   }
 
   Future<void> loadOrder(String id) async {
+    // Lưu messenger trước khi thực hiện async operations
+    final messenger = ScaffoldMessenger.of(context);
+    
     final doc =
         await FirebaseFirestore.instance.collection("orders").doc(id).get();
 
     if (!mounted) return;
 
     if (!doc.exists) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Không tìm thấy đơn hàng")),
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text("Không tìm thấy đơn hàng"),
+          duration: Duration(seconds: 2),
+        ),
       );
       resetScanner();
       return;
@@ -57,9 +65,11 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
         data["pickupPharmacyId"] ?? data["fulfillmentPharmacyId"];
 
     if (assignedPharmacyId != pharmacyId) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
         const SnackBar(
           content: Text("Đơn này không thuộc cửa hàng đang đăng nhập"),
+          duration: Duration(seconds: 2),
         ),
       );
       resetScanner();
@@ -75,13 +85,19 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
   Future<void> updateStatus(String status) async {
     if (order == null) return;
 
+    // Lưu messenger trước khi thực hiện async operations
+    final messenger = ScaffoldMessenger.of(context);
+    
     final data = order!.data() as Map<String, dynamic>;
     final missing = missingMedicines(data);
 
     if ((status == "ready" || status == "completed") && missing.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      // Xóa tất cả SnackBar hiện tại trước khi hiển thị cái mới
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
         const SnackBar(
           content: Text("Chưa thể hoàn thành vì còn thuốc chưa gom đủ"),
+          duration: Duration(seconds: 2),
         ),
       );
       return;
@@ -94,8 +110,13 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
     await loadOrder(order!.id);
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Đã chuyển trạng thái: ${statusText(status)}")),
+    // Xóa tất cả SnackBar hiện tại trước khi hiển thị cái mới
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text("Đã chuyển trạng thái: ${statusText(status)}"),
+        duration: const Duration(seconds: 2),
+      ),
     );
   }
 
@@ -104,6 +125,9 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
   ) async {
     if (missing.isEmpty) return;
 
+    // Lưu messenger trước khi thực hiện async operations
+    final messenger = ScaffoldMessenger.of(context);
+    
     final batch = FirebaseFirestore.instance.batch();
 
     for (final item in missing) {
@@ -125,8 +149,12 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
     await batch.commit();
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Đã tạo yêu cầu cấp thuốc cho admin")),
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text("Đã tạo yêu cầu cấp thuốc cho admin"),
+        duration: Duration(seconds: 2),
+      ),
     );
   }
 
@@ -303,7 +331,7 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
                             ],
                             const SizedBox(height: 14),
                             Text(
-                              "Tổng tiền: ${data?["totalPrice"] ?? 0} đ",
+                              "Tổng tiền: ${CurrencyFormatter.format(data?["totalPrice"] ?? 0)}",
                               style: const TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold,
@@ -459,7 +487,7 @@ class _MedicineOrderTile extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Text(
-            "${item["price"] ?? 0} đ",
+            CurrencyFormatter.format(item["price"] ?? 0),
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ],

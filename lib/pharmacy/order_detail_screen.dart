@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../utils/currency_formatter.dart';
 
 class OrderDetailScreen extends StatelessWidget {
 
@@ -76,7 +77,7 @@ class OrderDetailScreen extends StatelessWidget {
                 ),
 
                 Text(
-                  "Tổng tiền: ${data["totalPrice"]} đ",
+                  "Tổng tiền: ${CurrencyFormatter.format(data["totalPrice"] ?? 0)}",
                 ),
 
                 const SizedBox(height: 20),

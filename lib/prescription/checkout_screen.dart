@@ -7,6 +7,7 @@ import '../pharmacy/pharmacy_list_screen.dart';
 import '../screens/qr_screen.dart';
 import '../services/auth_service.dart';
 import '../services/cart_service.dart';
+import '../utils/currency_formatter.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({
@@ -382,7 +383,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                     const Spacer(),
                     Text(
-                      "${widget.totalPrice} đ",
+                      CurrencyFormatter.format(widget.totalPrice),
                       style: const TextStyle(
                         color: primaryGreen,
                         fontSize: 20,

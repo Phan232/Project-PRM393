@@ -4,6 +4,7 @@ import '../admin/admin_main_screen.dart';
 import '../home/home_screen.dart';
 import '../pharmacy/pharmacy_main_screen.dart';
 import '../services/auth_service.dart';
+import '../utils/notification_helper.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
@@ -31,23 +32,32 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> login() async {
+    // Validation: Kiểm tra email và password trống
+    final email = emailController.text.trim();
+    final password = passwordController.text.trim();
+
+    if (email.isEmpty) {
+      NotificationHelper.warning(context, ' Vui lòng nhập email hoặc số điện thoại');
+      return;
+    }
+
+    if (password.isEmpty) {
+      NotificationHelper.warning(context, ' Vui lòng nhập mật khẩu');
+      return;
+    }
+
     setState(() => loading = true);
 
     final error = await authService.login(
-      email: emailController.text.trim(),
-      password: passwordController.text.trim(),
+      email: email,
+      password: password,
     );
 
     if (!mounted) return;
     setState(() => loading = false);
 
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error),
-          backgroundColor: Colors.red.shade600,
-        ),
-      );
+      NotificationHelper.error(context, error);
       return;
     }
 

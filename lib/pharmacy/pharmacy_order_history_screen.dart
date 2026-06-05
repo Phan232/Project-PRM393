@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import '../utils/currency_formatter.dart';
 
 class PharmacyOrderHistoryScreen extends StatefulWidget {
   const PharmacyOrderHistoryScreen({super.key});
@@ -162,7 +163,7 @@ class _PharmacyOrderHistoryScreenState
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          "${data["totalPrice"] ?? 0} đ",
+                          CurrencyFormatter.format(data["totalPrice"] ?? 0),
                           style: const TextStyle(
                             color: primaryGreen,
                             fontWeight: FontWeight.w800,

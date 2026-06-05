@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../cart/cart_screen.dart';
 import '../models/cart_item.dart';
 import '../services/cart_service.dart';
+import '../utils/currency_formatter.dart';
+import '../utils/notification_helper.dart';
 
 class SuggestMedicineScreen extends StatelessWidget {
   const SuggestMedicineScreen({super.key, required this.symptom});
@@ -25,8 +27,9 @@ class SuggestMedicineScreen extends StatelessWidget {
         price: int.tryParse("${data["price"] ?? 0}") ?? 0,
       ),
     );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Đã thêm ${data["name"] ?? "thuốc"} vào giỏ")),
+    NotificationHelper.success(
+      context,
+      "Đã thêm ${data["name"] ?? "thuốc"} vào giỏ hàng",
     );
   }
 
@@ -46,14 +49,52 @@ class SuggestMedicineScreen extends StatelessWidget {
           ),
         ),
         actions: [
-          IconButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const CartScreen()),
-              );
-            },
-            icon: const Icon(Icons.shopping_cart_rounded),
+          Stack(
+            children: [
+              IconButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CartScreen()),
+                  );
+                },
+                icon: const Icon(Icons.shopping_cart_rounded),
+              ),
+              // Badge số lượng
+              Positioned(
+                right: 8,
+                top: 8,
+                child: StreamBuilder<int>(
+                  stream: Stream.periodic(const Duration(milliseconds: 100))
+                      .map((_) => CartService.instance.itemCount),
+                  builder: (context, snapshot) {
+                    final count = snapshot.data ?? CartService.instance.itemCount;
+                    if (count == 0) return const SizedBox.shrink();
+                    
+                    return Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                      ),
+                      constraints: const BoxConstraints(
+                        minWidth: 18,
+                        minHeight: 18,
+                      ),
+                      child: Text(
+                        count > 99 ? '99+' : '$count',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -128,7 +169,7 @@ class SuggestMedicineScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            "${data["price"] ?? 0} đ",
+                            CurrencyFormatter.format(data["price"] ?? 0),
                             style: const TextStyle(
                               color: primaryGreen,
                               fontWeight: FontWeight.bold,

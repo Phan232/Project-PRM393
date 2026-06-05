@@ -5,9 +5,10 @@ import 'package:flutter/material.dart';
 
 import '../medicine/medicine_list_screen.dart';
 import '../medicine/purchase_options_screen.dart';
+import '../order/my_prescriptions_screen.dart';
 import '../pharmacy/pharmacy_list_screen.dart';
 import '../profile/profile_screen.dart';
-import '../screens/history_screen.dart';
+import '../screens/history_tabs_screen.dart';
 import '../services/auth_service.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -114,7 +115,7 @@ class HomeScreen extends StatelessWidget {
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const HistoryScreen(),
+                            builder: (_) => const MyPrescriptionsScreen(),
                           ),
                         ),
                       ),
@@ -126,7 +127,7 @@ class HomeScreen extends StatelessWidget {
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const HistoryScreen(),
+                            builder: (_) => const HistoryTabsScreen(),
                           ),
                         ),
                       ),

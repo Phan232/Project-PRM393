@@ -2,7 +2,7 @@ class Medicine {
   String id;
   String name;
   String description;
-  double price;
+  int price;
 
   Medicine({
     required this.id,
@@ -24,7 +24,11 @@ class Medicine {
       id: id,
       name: map['name'] ?? '',
       description: map['description'] ?? '',
-      price: (map['price'] ?? 0).toDouble(),
+      price: (map['price'] is int)
+          ? map['price']
+          : (map['price'] is double)
+              ? (map['price'] as double).toInt()
+              : int.tryParse(map['price'].toString()) ?? 0,
     );
   }
 }

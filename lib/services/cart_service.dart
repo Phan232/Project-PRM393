@@ -57,4 +57,9 @@ class CartService {
 
     return total;
   }
+
+  // Tổng số lượng items trong giỏ
+  int get itemCount {
+    return items.fold(0, (sum, item) => sum + item.quantity);
+  }
 }

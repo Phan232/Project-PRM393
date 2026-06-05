@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
+import '../utils/currency_formatter.dart';
 
 class AggregationManagementScreen extends StatefulWidget {
   const AggregationManagementScreen({super.key});
@@ -49,6 +50,9 @@ class _AggregationManagementScreenState
     String medicineId,
     String newStatus,
   ) async {
+    // Lưu messenger trước khi thực hiện async operations
+    final messenger = ScaffoldMessenger.of(context);
+    
     try {
       DocumentReference orderRef = FirebaseFirestore.instance
           .collection("orders")
@@ -74,19 +78,24 @@ class _AggregationManagementScreenState
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        // Xóa tất cả SnackBar hiện tại trước khi hiển thị cái mới
+        messenger.clearSnackBars();
+        messenger.showSnackBar(
           SnackBar(
             content: Text("Đã cập nhật trạng thái thuốc sang: $newStatus"),
             backgroundColor: primaryGreen,
+            duration: const Duration(seconds: 2),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.clearSnackBars();
+        messenger.showSnackBar(
           SnackBar(
             content: Text("Lỗi cập nhật: $e"),
             backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
           ),
         );
       }
@@ -95,15 +104,21 @@ class _AggregationManagementScreenState
 
   // Cập nhật trạng thái toàn bộ đơn hàng
   Future<void> _updateOrderStatus(String orderId, String status) async {
+    // Lưu messenger trước khi thực hiện async operations
+    final messenger = ScaffoldMessenger.of(context);
+    
     await FirebaseFirestore.instance.collection("orders").doc(orderId).update({
       "status": status,
     });
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      // Xóa tất cả SnackBar hiện tại trước khi hiển thị cái mới
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
         SnackBar(
           content: Text("Trạng thái đơn hàng: $status"),
           backgroundColor: primaryGreen,
+          duration: const Duration(seconds: 2),
         ),
       );
     }
@@ -259,7 +274,7 @@ class _AggregationManagementScreenState
                               ),
                             ),
                             Text(
-                              "Tổng tiền: ${data["totalPrice"] ?? 0} đ",
+                              "Tổng tiền: ${CurrencyFormatter.format(data["totalPrice"] ?? 0)}",
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: Colors.green,

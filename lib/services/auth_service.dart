@@ -25,7 +25,23 @@ class AuthService {
 
       return null;
     } on FirebaseAuthException catch (e) {
-      return e.message;
+      // Phân biệt lỗi email/password
+      switch (e.code) {
+        case 'user-not-found':
+          return '❌ Email không tồn tại trong hệ thống';
+        case 'wrong-password':
+          return '🔒 Mật khẩu không chính xác';
+        case 'invalid-email':
+          return '📧 Email không hợp lệ';
+        case 'user-disabled':
+          return '🚫 Tài khoản đã bị vô hiệu hóa';
+        case 'invalid-credential':
+          return '❌ Email hoặc mật khẩu không đúng';
+        case 'too-many-requests':
+          return '⏱️ Quá nhiều lần thử. Vui lòng thử lại sau';
+        default:
+          return e.message ?? 'Đã xảy ra lỗi khi đăng nhập';
+      }
     }
   }
 

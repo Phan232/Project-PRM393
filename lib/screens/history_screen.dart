@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../cart/cart_screen.dart';
 import '../models/cart_item.dart';
+import '../services/auth_service.dart';
 import '../services/cart_service.dart';
+import '../utils/currency_formatter.dart';
 
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key});
@@ -46,6 +48,27 @@ class HistoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final authService = AuthService();
+    final user = authService.currentUser;
+
+    if (user == null) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF7F9FC),
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          foregroundColor: primaryBlue,
+          title: const Text(
+            "Lịch sử đơn thuốc",
+            style: TextStyle(color: primaryBlue, fontWeight: FontWeight.bold),
+          ),
+        ),
+        body: const Center(
+          child: Text("Vui lòng đăng nhập để xem lịch sử"),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(
@@ -60,7 +83,9 @@ class HistoryScreen extends StatelessWidget {
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
             .collection("orders")
+            .where("userId", isEqualTo: user.uid)
             .orderBy("createdAt", descending: true)
+            .limit(50)
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -69,7 +94,27 @@ class HistoryScreen extends StatelessWidget {
 
           final orders = snapshot.data?.docs ?? [];
           if (orders.isEmpty) {
-            return const Center(child: Text("Chưa có đơn hàng nào"));
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.history_outlined,
+                    size: 80,
+                    color: Colors.grey.shade300,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    "Chưa có đơn hàng nào",
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: Colors.grey.shade600,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            );
           }
 
           return ListView.builder(
@@ -131,7 +176,7 @@ class HistoryScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        "${data["totalPrice"] ?? 0} đ",
+                        CurrencyFormatter.format(data["totalPrice"] ?? 0),
                         style: const TextStyle(
                           color: primaryGreen,
                           fontWeight: FontWeight.bold,
@@ -252,7 +297,7 @@ class OrderDetailScreen extends StatelessWidget {
               }),
               const SizedBox(height: 16),
               Text(
-                "Tổng tiền: ${data["totalPrice"] ?? 0} đ",
+                "Tổng tiền: ${CurrencyFormatter.format(data["totalPrice"] ?? 0)}",
                 style: const TextStyle(
                   color: primaryGreen,
                   fontSize: 22,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../cart/cart_screen.dart';
 import '../models/cart_item.dart';
 import '../services/cart_service.dart';
+import '../utils/currency_formatter.dart';
 
 class PrescriptionDetailScreen extends StatelessWidget {
   final String prescriptionName;
@@ -185,7 +186,7 @@ class PrescriptionDetailScreen extends StatelessWidget {
                       ),
                       const Spacer(),
                       Text(
-                        "$totalPrice đ",
+                        CurrencyFormatter.format(totalPrice),
                         style: TextStyle(
                           fontSize: 22,
                           color: primaryGreen,

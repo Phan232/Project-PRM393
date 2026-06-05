@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../cart/cart_screen.dart';
 import '../models/cart_item.dart';
 import '../services/cart_service.dart';
+import '../utils/currency_formatter.dart';
 
 class MedicineScreen extends StatelessWidget {
   final List<String> medicineIds;
@@ -77,7 +78,7 @@ class MedicineScreen extends StatelessWidget {
                     children: [
 
                       Text(
-                        "${data["price"]} đ",
+                        CurrencyFormatter.format(data["price"] ?? 0),
                       ),
 
                       ElevatedButton(
