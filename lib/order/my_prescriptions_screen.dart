@@ -67,10 +67,6 @@ class MyPrescriptionsScreen extends StatelessWidget {
     final authService = AuthService();
     final user = authService.currentUser;
 
-    print("=== MY PRESCRIPTIONS DEBUG ===");
-    print("User ID: ${user?.uid}");
-    print("User Email: ${user?.email}");
-
     if (user == null) {
       return Scaffold(
         backgroundColor: const Color(0xFFF7F9FC),
@@ -107,14 +103,6 @@ class MyPrescriptionsScreen extends StatelessWidget {
             .orderBy("createdAt", descending: true)
             .snapshots(),
         builder: (context, snapshot) {
-          print("=== STREAM BUILDER ===");
-          print("Connection State: ${snapshot.connectionState}");
-          print("Has Data: ${snapshot.hasData}");
-          print("Has Error: ${snapshot.hasError}");
-          if (snapshot.hasError) {
-            print("Error: ${snapshot.error}");
-          }
-          
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -134,7 +122,6 @@ class MyPrescriptionsScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () {
-                      // Reload
                       Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(
@@ -150,22 +137,12 @@ class MyPrescriptionsScreen extends StatelessWidget {
           }
 
           final allOrders = snapshot.data?.docs ?? [];
-          print("Total orders: ${allOrders.length}");
           
-          // Print all orders for debugging
-          for (var doc in allOrders) {
-            final data = doc.data() as Map<String, dynamic>;
-            print("Order ID: ${doc.id}, Status: ${data['status']}, UserId: ${data['userId']}");
-          }
-          
-          // Filter orders với status: pending, preparing, ready
           final orders = allOrders.where((doc) {
             final data = doc.data() as Map<String, dynamic>;
             final status = data["status"] ?? "";
             return ["pending", "preparing", "ready"].contains(status);
           }).toList();
-          
-          print("Filtered orders (pending/preparing/ready): ${orders.length}");
 
           if (orders.isEmpty) {
             return Center(
@@ -230,12 +207,12 @@ class MyPrescriptionsScreen extends StatelessWidget {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: getStatusColor(status).withValues(alpha: 0.3),
+                      color: getStatusColor(status).withOpacity(0.3),
                       width: 1.5,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
+                        color: Colors.black.withOpacity(0.04),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -250,7 +227,7 @@ class MyPrescriptionsScreen extends StatelessWidget {
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: getStatusColor(status)
-                                  .withValues(alpha: 0.12),
+                                  .withOpacity(0.12),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
@@ -281,7 +258,7 @@ class MyPrescriptionsScreen extends StatelessWidget {
                                   ),
                                   decoration: BoxDecoration(
                                     color: getStatusColor(status)
-                                        .withValues(alpha: 0.15),
+                                        .withOpacity(0.15),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -296,7 +273,6 @@ class MyPrescriptionsScreen extends StatelessWidget {
                               ],
                             ),
                           ),
-                          // Edit button (chỉ hiện khi status == "pending")
                           if (status == "pending")
                             IconButton(
                               icon: Icon(
@@ -313,7 +289,6 @@ class MyPrescriptionsScreen extends StatelessWidget {
                                     ),
                                   ),
                                 );
-                                // StreamBuilder tự động reload
                               },
                               tooltip: 'Chỉnh sửa đơn',
                             )
@@ -370,19 +345,11 @@ class MyPrescriptionsScreen extends StatelessWidget {
   }
 
   String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final diff = now.difference(date);
-
-    if (diff.inMinutes < 1) {
-      return "Vừa xong";
-    } else if (diff.inHours < 1) {
-      return "${diff.inMinutes} phút trước";
-    } else if (diff.inDays < 1) {
-      return "${diff.inHours} giờ trước";
-    } else if (diff.inDays < 7) {
-      return "${diff.inDays} ngày trước";
-    } else {
-      return "${date.day}/${date.month}/${date.year}";
-    }
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year;
+    return "$hour:$minute - $day/$month/$year";
   }
 }

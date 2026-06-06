@@ -352,19 +352,11 @@ class _PharmacyNotificationsScreenState
   }
 
   String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final diff = now.difference(date);
-
-    if (diff.inMinutes < 1) {
-      return "Vừa xong";
-    } else if (diff.inHours < 1) {
-      return "${diff.inMinutes} phút trước";
-    } else if (diff.inDays < 1) {
-      return "${diff.inHours} giờ trước";
-    } else if (diff.inDays < 7) {
-      return "${diff.inDays} ngày trước";
-    } else {
-      return "${date.day}/${date.month}/${date.year}";
-    }
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year;
+    return "$hour:$minute - $day/$month/$year";
   }
 }

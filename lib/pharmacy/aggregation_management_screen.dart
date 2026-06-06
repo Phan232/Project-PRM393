@@ -85,6 +85,8 @@ class _AggregationManagementScreenState
             content: Text("Đã cập nhật trạng thái thuốc sang: $newStatus"),
             backgroundColor: primaryGreen,
             duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.only(top: 60, left: 16, right: 16),
           ),
         );
       }
@@ -96,6 +98,8 @@ class _AggregationManagementScreenState
             content: Text("Lỗi cập nhật: $e"),
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 3),
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.only(top: 60, left: 16, right: 16),
           ),
         );
       }
@@ -112,15 +116,19 @@ class _AggregationManagementScreenState
     });
 
     if (mounted) {
-      // Xóa tất cả SnackBar hiện tại trước khi hiển thị cái mới
-      messenger.clearSnackBars();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text("Trạng thái đơn hàng: $status"),
-          backgroundColor: primaryGreen,
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      if (status != "preparing") {
+        // Xóa tất cả SnackBar hiện tại trước khi hiển thị cái mới
+        messenger.clearSnackBars();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text("Trạng thái đơn hàng: $status"),
+            backgroundColor: primaryGreen,
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.only(top: 60, left: 16, right: 16),
+          ),
+        );
+      }
     }
   }
 

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'screens/splash_screen.dart';
-
+import 'config/app_theme.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -21,12 +21,9 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Medicine App',
-      theme: ThemeData(
-        primarySwatch: Colors.green,
-      ),
-
-      home: SplashScreen(),
+      title: 'Shop App - Pharmacy',
+      theme: AppTheme.lightTheme(),
+      home: const SplashScreen(),
     );
   }
 }

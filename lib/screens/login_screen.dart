@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../admin/admin_main_screen.dart';
+import '../config/app_theme.dart';
 import '../home/home_screen.dart';
 import '../pharmacy/pharmacy_main_screen.dart';
 import '../services/auth_service.dart';
 import '../utils/notification_helper.dart';
+import '../widgets/common/app_button.dart';
+import '../widgets/common/app_input.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
@@ -22,8 +25,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool loading = false;
 
-  final Color primaryBlue = const Color(0xFF0052CC);
-
   @override
   void dispose() {
     emailController.dispose();
@@ -32,17 +33,16 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> login() async {
-    // Validation: Kiểm tra email và password trống
     final email = emailController.text.trim();
     final password = passwordController.text.trim();
 
     if (email.isEmpty) {
-      NotificationHelper.warning(context, ' Vui lòng nhập email hoặc số điện thoại');
+      NotificationHelper.warning(context, 'Vui lòng nhập email hoặc số điện thoại');
       return;
     }
 
     if (password.isEmpty) {
-      NotificationHelper.warning(context, ' Vui lòng nhập mật khẩu');
+      NotificationHelper.warning(context, 'Vui lòng nhập mật khẩu');
       return;
     }
 
@@ -83,200 +83,213 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  InputDecoration inputDecoration(String hint) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(color: Colors.grey.shade500),
-      filled: true,
-      fillColor: const Color(0xFFF3F4F6),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(30),
-        borderSide: BorderSide.none,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Image.asset(
-                "assets/logo.png",
-                height: 60,
-                errorBuilder: (context, error, stackTrace) => Text(
-                  "NHÀ THUỐC LONG CHÂU",
-                  style: TextStyle(
-                    color: primaryBlue,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 22,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 40),
-              const Text(
-                "Chào mừng bạn!",
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                "Đăng nhập để tiếp tục",
-                style: TextStyle(
-                  color: Colors.grey.shade600,
-                  fontSize: 16,
-                ),
-              ),
-              const SizedBox(height: 40),
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    side: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  onPressed: () {},
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.g_mobiledata,
-                        color: Colors.red,
-                        size: 35,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        "Đăng nhập với Google",
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFFEBF2FC), Colors.white],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Logo
+                  Hero(
+                    tag: 'app_logo',
+                    child: Image.asset(
+                      "assets/logo.png",
+                      height: 54,
+                      errorBuilder: (context, error, stackTrace) => const Text(
+                        "NHÀ THUỐC LONG CHÂU",
                         style: TextStyle(
-                          color: Colors.grey.shade800,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 16,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 22,
+                          letterSpacing: 0.5,
                         ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  
+                  // Card Container
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.05),
+                          blurRadius: 24,
+                          offset: const Offset(0, 12),
+                        ),
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.02),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          "Chào mừng bạn!",
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.gray900,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          "Đăng nhập để tiếp tục sử dụng ứng dụng",
+                          style: TextStyle(
+                            color: AppColors.gray500,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        
+                        // Inputs
+                        AppTextField(
+                          controller: emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          hint: "Số điện thoại / Email",
+                          prefixIcon: Icons.person_outline_rounded,
+                        ),
+                        const SizedBox(height: 16),
+                        AppPasswordField(
+                          controller: passwordController,
+                          hint: "Mật khẩu",
+                        ),
+                        const SizedBox(height: 8),
+                        
+                        // Forgot Password link
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: AppTextButton(
+                            label: "Quên mật khẩu?",
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ForgotPasswordScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        
+                        // Login Button
+                        AppPrimaryButton(
+                          label: "Đăng nhập",
+                          onPressed: login,
+                          isLoading: loading,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  
+                  // Google Sign In & Register links
+                  Column(
+                    children: [
+                      const Row(
+                        children: [
+                          Expanded(child: Divider(color: AppColors.borderColor)),
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 16),
+                            child: Text(
+                              "hoặc",
+                              style: TextStyle(color: AppColors.gray400, fontSize: 13),
+                            ),
+                          ),
+                          Expanded(child: Divider(color: AppColors.borderColor)),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      
+                      // Google Button
+                      SizedBox(
+                        width: double.infinity,
+                        height: 56,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: AppColors.borderColor, width: 1.5),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                            ),
+                          ),
+                          onPressed: () {},
+                          icon: Image.network(
+                            "https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg",
+                            height: 20,
+                            errorBuilder: (context, error, stackTrace) => const Icon(
+                              Icons.g_mobiledata,
+                              color: Colors.red,
+                              size: 24,
+                            ),
+                          ),
+                          label: const Text(
+                            "Đăng nhập với Google",
+                            style: TextStyle(
+                              color: AppColors.gray700,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 32),
+                      
+                      // Navigation to Register
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            "Chưa có tài khoản? ",
+                            style: TextStyle(color: AppColors.gray600, fontSize: 14),
+                          ),
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const RegisterScreen(),
+                                ),
+                              );
+                            },
+                            child: const Text(
+                              "Đăng ký ngay",
+                              style: TextStyle(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(child: Divider(color: Colors.grey.shade300)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      "hoặc",
-                      style: TextStyle(color: Colors.grey.shade500),
-                    ),
-                  ),
-                  Expanded(child: Divider(color: Colors.grey.shade300)),
                 ],
               ),
-              const SizedBox(height: 24),
-              TextField(
-                controller: emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: inputDecoration("Số điện thoại / Email"),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: passwordController,
-                obscureText: true,
-                decoration: inputDecoration("Mật khẩu"),
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ForgotPasswordScreen(),
-                      ),
-                    );
-                  },
-                  child: Text(
-                    "Quên mật khẩu?",
-                    style: TextStyle(
-                      color: primaryBlue,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryBlue,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                  onPressed: loading ? null : login,
-                  child: loading
-                      ? const SizedBox(
-                          height: 24,
-                          width: 24,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2.5,
-                          ),
-                        )
-                      : const Text(
-                          "Đăng nhập",
-                          style: TextStyle(
-                            fontSize: 18,
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 32),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    "Chưa có tài khoản? ",
-                    style: TextStyle(color: Colors.grey.shade700),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const RegisterScreen(),
-                        ),
-                      );
-                    },
-                    child: Text(
-                      "Đăng ký",
-                      style: TextStyle(
-                        color: primaryBlue,
-                        fontWeight: FontWeight.bold,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),

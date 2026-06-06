@@ -70,7 +70,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
   }
 
   Future<void> _addMedicineFromCart() async {
-    if (CartService.instance.items.isEmpty) {
+    if (CartService().items.isEmpty) {
       NotificationHelper.warning(
         context,
         'Giỏ hàng trống. Vui lòng thêm thuốc vào giỏ trước',
@@ -79,7 +79,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
     }
 
     // Thêm thuốc từ giỏ hàng vào đơn
-    for (final item in CartService.instance.items) {
+    for (final item in CartService().items) {
       // Kiểm tra xem thuốc đã có trong đơn chưa
       final existingIndex = _medicines.indexWhere(
         (m) => m['medicineId'] == item.id,
@@ -104,11 +104,11 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
     }
 
     // Clear giỏ hàng
-    CartService.instance.clear();
+    CartService().clear();
 
     NotificationHelper.success(
       context,
-      'Đã thêm ${CartService.instance.items.length} loại thuốc vào đơn',
+      'Đã thêm ${CartService().items.length} loại thuốc vào đơn',
     );
   }
 
@@ -159,7 +159,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
       NotificationHelper.success(context, 'Đã cập nhật đơn hàng thành công');
       
       // Delay để user thấy thông báo
-      await Future.delayed(const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 800));
       
       if (!mounted) return;
       Navigator.pop(context, true); // true = đã cập nhật
@@ -208,7 +208,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
 
       NotificationHelper.success(context, 'Đã xóa đơn hàng');
       
-      await Future.delayed(const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 800));
       
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -507,3 +507,4 @@ class _MedicineEditCard extends StatelessWidget {
     );
   }
 }
+

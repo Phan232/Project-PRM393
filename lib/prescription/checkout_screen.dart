@@ -208,7 +208,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           .doc(orderId)
           .set(orderData);
 
-      CartService.instance.clear();
+      CartService().clear();
 
       if (!mounted) return;
       Navigator.pop(context);
@@ -535,3 +535,4 @@ class _SelectedPharmacyCard extends StatelessWidget {
     );
   }
 }
+

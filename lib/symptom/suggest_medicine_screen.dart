@@ -20,7 +20,7 @@ class SuggestMedicineScreen extends StatelessWidget {
     String id,
     Map<String, dynamic> data,
   ) {
-    CartService.instance.addItem(
+    CartService().addItem(
       CartItem(
         id: id,
         name: data["name"] ?? "",
@@ -66,9 +66,9 @@ class SuggestMedicineScreen extends StatelessWidget {
                 top: 8,
                 child: StreamBuilder<int>(
                   stream: Stream.periodic(const Duration(milliseconds: 100))
-                      .map((_) => CartService.instance.itemCount),
+                      .map((_) => CartService().itemCount),
                   builder: (context, snapshot) {
-                    final count = snapshot.data ?? CartService.instance.itemCount;
+                    final count = snapshot.data ?? CartService().itemCount;
                     if (count == 0) return const SizedBox.shrink();
                     
                     return Container(
@@ -196,3 +196,4 @@ class SuggestMedicineScreen extends StatelessWidget {
     );
   }
 }
+

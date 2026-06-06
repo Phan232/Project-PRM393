@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+
+import '../config/app_theme.dart';
 import '../services/auth_service.dart';
+import '../widgets/common/app_button.dart';
+import '../widgets/common/app_input.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -12,9 +16,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final emailController = TextEditingController();
   bool loading = false;
   final authService = AuthService();
-
-  // Khai báo màu thương hiệu
-  final Color primaryBlue = const Color(0xFF0052CC);
 
   Future<void> resetPassword() async {
     if (emailController.text.trim().isEmpty) {
@@ -49,7 +50,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? Colors.red.shade600 : Colors.green.shade600,
+        backgroundColor: isError ? AppColors.error : AppColors.success,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -64,128 +65,121 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFFEBF2FC),
         elevation: 0,
-        centerTitle: true,
-        iconTheme: IconThemeData(color: primaryBlue),
-        title: Text(
+        foregroundColor: AppColors.gray900,
+        title: const Text(
           "Quên mật khẩu",
           style: TextStyle(
-            color: primaryBlue,
             fontWeight: FontWeight.bold,
             fontSize: 20,
           ),
         ),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Biểu tượng minh họa
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE5F1FF), // Nền xanh nhạt
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.lock_reset_rounded,
-                  size: 60,
-                  color: primaryBlue,
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              // Tiêu đề & Hướng dẫn
-              Text(
-                "Bạn quên mật khẩu?",
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey.shade800,
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              Text(
-                "Đừng lo lắng! Vui lòng nhập địa chỉ email đã đăng ký của bạn. Chúng tôi sẽ gửi cho bạn một liên kết để đặt lại mật khẩu.",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 15,
-                  color: Colors.grey.shade600,
-                  height: 1.5,
-                ),
-              ),
-
-              const SizedBox(height: 40),
-
-              // Ô nhập Email
-              TextField(
-                controller: emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  labelText: "Email của bạn",
-                  prefixIcon: Icon(Icons.email_outlined, color: Colors.grey.shade600),
-                  labelStyle: TextStyle(color: Colors.grey.shade600),
-                  filled: true,
-                  fillColor: Colors.grey.shade50,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: primaryBlue, width: 1.5),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 18),
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              // Nút Gửi Email
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: ElevatedButton(
-                  onPressed: loading ? null : resetPassword,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryBlue,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFFEBF2FC), Colors.white],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Icon container
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.08),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.lock_reset_rounded,
+                      size: 64,
+                      color: AppColors.primary,
                     ),
                   ),
-                  child: loading
-                      ? const SizedBox(
-                    height: 24,
-                    width: 24,
-                    child: CircularProgressIndicator(
+                  const SizedBox(height: 32),
+
+                  // Card
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
                       color: Colors.white,
-                      strokeWidth: 2.5,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.05),
+                          blurRadius: 24,
+                          offset: const Offset(0, 12),
+                        ),
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.02),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
-                  )
-                      : const Text(
-                    "Gửi mã xác nhận",
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const Text(
+                          "Khôi phục mật khẩu",
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.gray900,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          "Nhập địa chỉ email đã đăng ký của bạn. Chúng tôi sẽ gửi một liên kết để khôi phục mật khẩu.",
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.gray500,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+
+                        // Input email
+                        AppTextField(
+                          controller: emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          hint: "Email của bạn",
+                          prefixIcon: Icons.email_outlined,
+                        ),
+                        const SizedBox(height: 24),
+
+                        // Button submit
+                        AppPrimaryButton(
+                          label: "Gửi yêu cầu",
+                          onPressed: resetPassword,
+                          isLoading: loading,
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                  const SizedBox(height: 24),
+
+                  // Back to login button
+                  AppTextButton(
+                    label: "Quay lại Đăng nhập",
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

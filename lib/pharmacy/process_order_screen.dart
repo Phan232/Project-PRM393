@@ -54,6 +54,8 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
         const SnackBar(
           content: Text("Không tìm thấy đơn hàng"),
           duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.only(top: 60, left: 16, right: 16),
         ),
       );
       resetScanner();
@@ -70,6 +72,8 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
         const SnackBar(
           content: Text("Đơn này không thuộc cửa hàng đang đăng nhập"),
           duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.only(top: 60, left: 16, right: 16),
         ),
       );
       resetScanner();
@@ -98,6 +102,8 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
         const SnackBar(
           content: Text("Chưa thể hoàn thành vì còn thuốc chưa gom đủ"),
           duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.only(top: 60, left: 16, right: 16),
         ),
       );
       return;
@@ -110,14 +116,18 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
     await loadOrder(order!.id);
 
     if (!mounted) return;
-    // Xóa tất cả SnackBar hiện tại trước khi hiển thị cái mới
-    messenger.clearSnackBars();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text("Đã chuyển trạng thái: ${statusText(status)}"),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    if (status != "preparing") {
+      // Xóa tất cả SnackBar hiện tại trước khi hiển thị cái mới
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text("Đã chuyển trạng thái: ${statusText(status)}"),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.only(top: 60, left: 16, right: 16),
+        ),
+      );
+    }
   }
 
   Future<void> createSupplyRequests(
@@ -154,6 +164,8 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
       const SnackBar(
         content: Text("Đã tạo yêu cầu cấp thuốc cho admin"),
         duration: Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.only(top: 60, left: 16, right: 16),
       ),
     );
   }

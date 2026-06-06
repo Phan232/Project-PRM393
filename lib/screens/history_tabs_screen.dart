@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../cart/cart_screen.dart';
-import '../order/edit_order_screen.dart';
 import '../order/my_prescriptions_screen.dart';
 import '../services/auth_service.dart';
 import '../services/cart_service.dart';
@@ -25,7 +24,7 @@ class _HistoryTabsScreenState extends State<HistoryTabsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this); // Chỉ còn 2 tabs
   }
 
   @override
@@ -78,7 +77,6 @@ class _HistoryTabsScreenState extends State<HistoryTabsScreen>
             fontSize: 14,
           ),
           tabs: const [
-            Tab(text: "Đang đặt"),
             Tab(text: "Giỏ hàng"),
             Tab(text: "Đã mua"),
           ],
@@ -87,11 +85,9 @@ class _HistoryTabsScreenState extends State<HistoryTabsScreen>
       body: TabBarView(
         controller: _tabController,
         children: [
-          // Tab 1: Đơn đang đặt (pending, preparing, ready)
-          _OrdersInProgressTab(userId: user.uid),
-          // Tab 2: Giỏ hàng
+          // Tab 1: Giỏ hàng
           _CartTab(),
-          // Tab 3: Đơn đã mua (completed, cancelled)
+          // Tab 2: Đơn đã mua (completed, cancelled)
           _CompletedOrdersTab(userId: user.uid),
         ],
       ),
@@ -99,167 +95,14 @@ class _HistoryTabsScreenState extends State<HistoryTabsScreen>
   }
 }
 
-// Tab 1: Đơn đang đặt
-class _OrdersInProgressTab extends StatelessWidget {
-  final String userId;
-
-  const _OrdersInProgressTab({required this.userId});
-
-  static const Color primaryBlue = Color(0xFF0052CC);
-  static const Color primaryGreen = Color(0xFF00B050);
-
-  Color getStatusColor(String status) {
-    switch (status) {
-      case "pending":
-        return Colors.orange;
-      case "preparing":
-      case "ready":
-        return primaryBlue;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  String getStatusText(String status) {
-    switch (status) {
-      case "pending":
-        return "Đang chờ xử lý";
-      case "preparing":
-        return "Đang chuẩn bị";
-      case "ready":
-        return "Sẵn sàng nhận";
-      default:
-        return status;
-    }
-  }
-
-  IconData getStatusIcon(String status) {
-    switch (status) {
-      case "pending":
-        return Icons.schedule_rounded;
-      case "preparing":
-        return Icons.inventory_2_rounded;
-      case "ready":
-        return Icons.check_circle_outline_rounded;
-      default:
-        return Icons.receipt_long_rounded;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    print("=== ORDERS IN PROGRESS TAB ===");
-    print("User ID: $userId");
-    
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection("orders")
-          .where("userId", isEqualTo: userId)
-          .orderBy("createdAt", descending: true)
-          .snapshots(),
-      builder: (context, snapshot) {
-        print("Connection State: ${snapshot.connectionState}");
-        print("Has Data: ${snapshot.hasData}");
-        print("Has Error: ${snapshot.hasError}");
-        if (snapshot.hasError) {
-          print("Error: ${snapshot.error}");
-        }
-        
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (snapshot.hasError) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.error_outline, size: 60, color: Colors.red),
-                const SizedBox(height: 16),
-                Text(
-                  "Lỗi: ${snapshot.error}",
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.red),
-                ),
-              ],
-            ),
-          );
-        }
-
-        final allOrders = snapshot.data?.docs ?? [];
-        print("Total orders for user: ${allOrders.length}");
-        
-        for (var doc in allOrders) {
-          final data = doc.data() as Map<String, dynamic>;
-          print("Order ${doc.id}: status=${data['status']}, userId=${data['userId']}");
-        }
-        
-        final orders = allOrders.where((doc) {
-          final data = doc.data() as Map<String, dynamic>;
-          final status = data["status"] ?? "";
-          return ["pending", "preparing", "ready"].contains(status);
-        }).toList();
-        
-        print("Filtered orders (in progress): ${orders.length}");
-
-        if (orders.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.receipt_long_outlined,
-                  size: 80,
-                  color: Colors.grey.shade300,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  "Chưa có đơn đang xử lý",
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey.shade600,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: orders.length,
-          itemBuilder: (context, index) {
-            final order = orders[index];
-            final data = order.data() as Map<String, dynamic>;
-            final status = data["status"] ?? "";
-            final createdAt = data["createdAt"] as Timestamp?;
-
-            return _OrderCard(
-              orderId: order.id,
-              status: status,
-              totalPrice: data["totalPrice"] ?? 0,
-              createdAt: createdAt,
-              statusColor: getStatusColor(status),
-              statusText: getStatusText(status),
-              statusIcon: getStatusIcon(status),
-              showBuyAgain: false,
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-// Tab 2: Giỏ hàng
+// Tab 1: Giỏ hàng
 class _CartTab extends StatelessWidget {
   static const Color primaryBlue = Color(0xFF0052CC);
   static const Color primaryGreen = Color(0xFF00B050);
 
   @override
   Widget build(BuildContext context) {
-    final cart = CartService.instance;
+    final cart = CartService();
 
     return StreamBuilder<int>(
       stream: Stream.periodic(const Duration(milliseconds: 100))
@@ -452,7 +295,7 @@ class _CartTab extends StatelessWidget {
   }
 }
 
-// Tab 3: Đơn đã mua
+// Tab 2: Đơn đã mua
 class _CompletedOrdersTab extends StatelessWidget {
   final String userId;
 
@@ -588,179 +431,145 @@ class _OrderCard extends StatelessWidget {
 
   static const Color primaryGreen = Color(0xFF00B050);
 
-  String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final diff = now.difference(date);
-
-    if (diff.inMinutes < 1) {
-      return "Vừa xong";
-    } else if (diff.inHours < 1) {
-      return "${diff.inMinutes} phút trước";
-    } else if (diff.inDays < 1) {
-      return "${diff.inHours} giờ trước";
-    } else if (diff.inDays < 7) {
-      return "${diff.inDays} ngày trước";
-    } else {
-      return "${date.day}/${date.month}/${date.year}";
-    }
+  String _formatDateTime(DateTime date) {
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year;
+    return "$hour:$minute - $day/$month/$year";
   }
 
   @override
   Widget build(BuildContext context) {
-    final dateStr = createdAt != null ? _formatDate(createdAt!.toDate()) : "";
+    final dateStr = createdAt != null ? _formatDateTime(createdAt!.toDate()) : "";
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: () {
-        if (showBuyAgain) {
-          // Đi đến màn hình chi tiết có nút mua lại
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => OrderHistoryDetailScreen(orderId: orderId),
-            ),
-          );
-        } else {
-          // Đi đến màn hình xem QR
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const MyPrescriptionsScreen(),
-            ),
-          );
-        }
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: statusColor.withValues(alpha: 0.3),
-            width: 1.5,
-          ),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: statusColor.withValues(alpha: 0.3),
+          width: 1.5,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    statusIcon,
-                    color: statusColor,
-                    size: 24,
-                  ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "#$orderId",
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: statusColor.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          statusText,
-                          style: TextStyle(
-                            color: statusColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                child: Icon(
+                  statusIcon,
+                  color: statusColor,
+                  size: 24,
                 ),
-                // Edit button (chỉ hiện khi status == "pending")
-                if (status == "pending")
-                  IconButton(
-                    icon: const Icon(
-                      Icons.edit_outlined,
-                      color: Color(0xFF0052CC),
-                      size: 24,
-                    ),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => EditOrderScreen(
-                            orderId: orderId,
-                          ),
-                        ),
-                      );
-                      // StreamBuilder tự động reload
-                    },
-                    tooltip: 'Chỉnh sửa đơn',
-                  )
-                else
-                  Icon(
-                    showBuyAgain
-                        ? Icons.replay_rounded
-                        : Icons.qr_code_2_rounded,
-                    color: const Color(0xFF0052CC),
-                    size: 28,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Divider(color: Colors.grey.shade200, height: 1),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.access_time_rounded,
-                      size: 16,
-                      color: Colors.grey.shade600,
-                    ),
-                    const SizedBox(width: 6),
                     Text(
-                      dateStr,
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 13,
+                      "#$orderId",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        statusText,
+                        style: TextStyle(
+                          color: statusColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                Text(
-                  CurrencyFormatter.format(totalPrice),
-                  style: const TextStyle(
-                    color: primaryGreen,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
+              ),
+              // Chỉ hiện nút Mua lại cho đơn đã hoàn thành
+              if (showBuyAgain)
+                IconButton(
+                  icon: const Icon(
+                    Icons.replay_rounded,
+                    color: Color(0xFF0052CC),
+                    size: 24,
                   ),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => OrderHistoryDetailScreen(orderId: orderId),
+                      ),
+                    );
+                  },
+                  tooltip: 'Mua lại',
+                )
+              else
+                const Icon(
+                  Icons.qr_code_2_rounded,
+                  color: Color(0xFF0052CC),
+                  size: 28,
                 ),
-              ],
-            ),
-          ],
-        ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Divider(color: Colors.grey.shade200, height: 1),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.access_time_rounded,
+                    size: 16,
+                    color: Colors.grey.shade600,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    dateStr,
+                    style: TextStyle(
+                      color: Colors.grey.shade600,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                CurrencyFormatter.format(totalPrice),
+                style: const TextStyle(
+                  color: primaryGreen,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
+

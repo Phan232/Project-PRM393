@@ -50,7 +50,7 @@ class OrderHistoryDetailScreen extends StatelessWidget {
   void buyAgain(BuildContext context, List<dynamic> medicines) {
     for (final item in medicines) {
       final map = Map<String, dynamic>.from(item as Map);
-      CartService.instance.addItem(
+      CartService().addItem(
         CartItem(
           id: map["medicineId"] ?? "",
           name: map["name"] ?? "",
@@ -425,3 +425,4 @@ class _InfoLine extends StatelessWidget {
     );
   }
 }
+

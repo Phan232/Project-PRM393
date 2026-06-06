@@ -18,7 +18,7 @@ class _CartScreenState extends State<CartScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = CartService.instance.items;
+    final items = CartService().items;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FC),
@@ -81,7 +81,7 @@ class _CartScreenState extends State<CartScreen> {
                                         icon: Icons.remove_rounded,
                                         onTap: () {
                                           setState(() {
-                                            CartService.instance
+                                            CartService()
                                                 .decreaseQuantity(item.id);
                                           });
                                         },
@@ -101,7 +101,7 @@ class _CartScreenState extends State<CartScreen> {
                                         icon: Icons.add_rounded,
                                         onTap: () {
                                           setState(() {
-                                            CartService.instance
+                                            CartService()
                                                 .increaseQuantity(item.id);
                                           });
                                         },
@@ -123,7 +123,7 @@ class _CartScreenState extends State<CartScreen> {
                               tooltip: "Xóa",
                               onPressed: () {
                                 setState(() {
-                                  CartService.instance.removeItem(item.id);
+                                  CartService().removeItem(item.id);
                                 });
                               },
                               icon: const Icon(
@@ -170,7 +170,7 @@ class _CartScreenState extends State<CartScreen> {
                             const Spacer(),
                             Text(
                               CurrencyFormatter.format(
-                                CartService.instance.totalPrice,
+                                CartService().totalPrice,
                               ),
                               style: const TextStyle(
                                 color: primaryGreen,
@@ -202,7 +202,7 @@ class _CartScreenState extends State<CartScreen> {
                                 MaterialPageRoute(
                                   builder: (_) => CheckoutScreen(
                                     totalPrice:
-                                        CartService.instance.totalPrice,
+                                        CartService().totalPrice,
                                     cartItems: orderItems,
                                   ),
                                 ),
