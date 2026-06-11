@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'screens/splash_screen.dart';
-import 'config/app_theme.dart';
-import 'firebase_options.dart';
+import 'package:shop_app/frontend/auth/splash_screen.dart';
+import 'package:shop_app/frontend/shared/theme/app_theme.dart';
+import 'package:shop_app/backend/firebase/firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
