@@ -1,0 +1,90 @@
+{
+  "project_info": {
+    "project_number": "782925305748",
+    "project_id": "longchauapp-35255",
+    "storage_bucket": "longchauapp-35255.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:782925305748:android:834654470927bd764b6181",
+        "android_client_info": {
+          "package_name": "com.example.shop"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "782925305748-eci5eet1eumrsla0066lus3065jjapsr.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA_R5ZFPSkZX5t5AN74j3trzC2baQ5Sook"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "782925305748-eci5eet1eumrsla0066lus3065jjapsr.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "782925305748-tivictc4l5fqhu6tq4l6i6sa1ighi8j1.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.shopApp"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:782925305748:android:3de7839b34432dba4b6181",
+        "android_client_info": {
+          "package_name": "com.example.shop_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "782925305748-kcpsqqlvgtclfmbol4rpinfujpo7q0tl.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.shop_app",
+            "certificate_hash": "8dabdf2bac0c8de548fdaba0686ba052f5a5e045"
+          }
+        },
+        {
+          "client_id": "782925305748-eci5eet1eumrsla0066lus3065jjapsr.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA_R5ZFPSkZX5t5AN74j3trzC2baQ5Sook"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "782925305748-eci5eet1eumrsla0066lus3065jjapsr.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "782925305748-tivictc4l5fqhu6tq4l6i6sa1ighi8j1.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.shopApp"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

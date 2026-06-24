@@ -2,13 +2,15 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gal/gal.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
+import 'package:shop_app/frontend/shared/widgets/order_qr_card.dart';
 import 'package:shop_app/frontend/user/home/home_screen.dart';
+import 'package:shop_app/frontend/user/orders/order_timeline_screen.dart';
 import 'package:shop_app/frontend/shared/utils/notification_helper.dart';
 
 class QRScreen extends StatefulWidget {
@@ -26,9 +28,10 @@ class QRScreen extends StatefulWidget {
 class _QRScreenState extends State<QRScreen> {
   static const Color primaryBlue = Color(0xFF0052CC);
   static const Color primaryGreen = Color(0xFF00B050);
-  
+
   final GlobalKey _qrKey = GlobalKey();
   bool _downloading = false;
+  String _receiveType = "delivery";
 
   void goHome(BuildContext context) {
     Navigator.pushAndRemoveUntil(
@@ -161,24 +164,25 @@ class _QRScreenState extends State<QRScreen> {
         ),
         actions: [
           // Nút Download
-          IconButton(
-            tooltip: "Tải mã QR",
-            onPressed: _downloading ? null : _downloadQRCode,
-            icon: _downloading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
+          if (_receiveType == "pickup")
+            IconButton(
+              tooltip: "Tải mã QR",
+              onPressed: _downloading ? null : _downloadQRCode,
+              icon: _downloading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: primaryBlue,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.download_rounded,
                       color: primaryBlue,
+                      size: 26,
                     ),
-                  )
-                : const Icon(
-                    Icons.download_rounded,
-                    color: primaryBlue,
-                    size: 26,
-                  ),
-          ),
+            ),
           // Nút Home
           IconButton(
             tooltip: "Về trang chủ",
@@ -226,27 +230,107 @@ class _QRScreenState extends State<QRScreen> {
                 ),
                 const SizedBox(height: 32),
                 
+                StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  stream: FirebaseFirestore.instance
+                      .collection("orders")
+                      .doc(widget.orderId)
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    final data = snapshot.data?.data() ?? {};
+                    final receiveType =
+                        (data["receiveType"] ?? "delivery").toString();
+                    if (_receiveType != receiveType) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) {
+                          setState(() => _receiveType = receiveType);
+                        }
+                      });
+                    }
+                    final pharmacyName = receiveType == "pickup"
+                        ? (data["pickupPharmacyName"] ?? "").toString()
+                        : (data["fulfillmentPharmacyName"] ??
+                                data["pickupPharmacyName"] ??
+                                "")
+                            .toString();
+                    final pharmacyAddress = (data["address"] ?? "").toString();
+
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE5EAF3)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: primaryBlue.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.local_pharmacy_rounded,
+                              color: primaryBlue,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  receiveType == "pickup"
+                                      ? "Nhà thuốc bạn đã chọn"
+                                      : "Nhà thuốc xử lý đơn",
+                                  style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  pharmacyName.isEmpty
+                                      ? "Đang cập nhật nhà thuốc"
+                                      : pharmacyName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF1F2937),
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                if (pharmacyAddress.isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    pharmacyAddress,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.grey.shade500,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 18),
+
                 // QR Code với border đẹp
+                if (_receiveType == "pickup") ...[
                 RepaintBoundary(
                   key: _qrKey,
-                  child: Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 20,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: QrImageView(
-                      data: widget.orderId,
-                      size: 220,
-                      backgroundColor: Colors.white,
-                    ),
+                  child: OrderQrCard(
+                    orderId: widget.orderId,
+                    receiveType: _receiveType,
                   ),
                 ),
                 
@@ -272,7 +356,7 @@ class _QRScreenState extends State<QRScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          "Đưa mã này cho hiệu thuốc hoặc nhân viên giao hàng để nhận thuốc",
+                          "Đưa mã này cho hiệu thuốc để nhận thuốc",
                           style: TextStyle(
                             color: Colors.grey.shade700,
                             fontSize: 14,
@@ -284,7 +368,76 @@ class _QRScreenState extends State<QRScreen> {
                   ),
                 ),
                 
+                ] else
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: primaryGreen.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: primaryGreen.withValues(alpha: 0.24),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.local_shipping_rounded,
+                          color: primaryGreen,
+                          size: 30,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            "Đơn giao tận nhà không cần mã QR. Shipper sẽ đến nhà thuốc lấy thuốc và giao tới địa chỉ của bạn.",
+                            style: TextStyle(
+                              color: Colors.grey.shade700,
+                              fontSize: 14,
+                              height: 1.4,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                
                 const SizedBox(height: 28),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => OrderTimelineScreen(
+                            orderId: widget.orderId,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.timeline_rounded),
+                    label: const Text(
+                      "Theo dõi đơn hàng",
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryGreen,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
                 
                 // Nút về trang chủ
                 SizedBox(

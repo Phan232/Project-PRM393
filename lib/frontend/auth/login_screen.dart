@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:shop_app/frontend/admin/admin_main_screen.dart';
 import 'package:shop_app/frontend/shared/theme/app_theme.dart';
+import 'package:shop_app/frontend/shipper/shipper_main_screen.dart';
 import 'package:shop_app/frontend/user/home/home_screen.dart';
 import 'package:shop_app/frontend/pharmacy/pharmacy_main_screen.dart';
 import 'package:shop_app/backend/services/auth_service.dart';
@@ -24,6 +25,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final authService = AuthService();
 
   bool loading = false;
+  bool googleLoading = false;
 
   @override
   void dispose() {
@@ -61,6 +63,30 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
+    await goToHomeByRole();
+  }
+
+  Future<void> loginWithGoogle() async {
+    setState(() => googleLoading = true);
+
+    final error = await authService.signInWithGoogle();
+
+    if (!mounted) return;
+    setState(() => googleLoading = false);
+
+    if (error != null) {
+      if (error.contains("hủy")) {
+        NotificationHelper.warning(context, error);
+      } else {
+        NotificationHelper.error(context, error);
+      }
+      return;
+    }
+
+    await goToHomeByRole();
+  }
+
+  Future<void> goToHomeByRole() async {
     final role = await authService.getRole();
 
     if (!mounted) return;
@@ -74,6 +100,11 @@ class _LoginScreenState extends State<LoginScreen> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const PharmacyMainScreen()),
+      );
+    } else if (role == "shipper") {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ShipperMainScreen()),
       );
     } else {
       Navigator.pushReplacement(
@@ -234,18 +265,24 @@ class _LoginScreenState extends State<LoginScreen> {
                               borderRadius: BorderRadius.circular(AppRadius.lg),
                             ),
                           ),
-                          onPressed: () {},
-                          icon: Image.network(
-                            "https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg",
-                            height: 20,
-                            errorBuilder: (context, error, stackTrace) => const Icon(
-                              Icons.g_mobiledata,
-                              color: Colors.red,
-                              size: 24,
-                            ),
-                          ),
-                          label: const Text(
-                            "Đăng nhập với Google",
+                          onPressed: googleLoading ? null : loginWithGoogle,
+                          icon: googleLoading
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.g_mobiledata,
+                                  color: Colors.red,
+                                  size: 28,
+                                ),
+                          label: Text(
+                            googleLoading
+                                ? "Dang dang nhap..."
+                                : "Dang nhap voi Google",
                             style: TextStyle(
                               color: AppColors.gray700,
                               fontWeight: FontWeight.w600,

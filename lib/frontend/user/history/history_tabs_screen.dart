@@ -7,6 +7,7 @@ import 'package:shop_app/backend/services/auth_service.dart';
 import 'package:shop_app/backend/services/cart_service.dart';
 import 'package:shop_app/frontend/shared/utils/currency_formatter.dart';
 import 'package:shop_app/frontend/user/history/order_history_detail_screen.dart';
+import 'package:shop_app/frontend/user/medicine/medicine_activity_screen.dart';
 
 class HistoryTabsScreen extends StatefulWidget {
   const HistoryTabsScreen({super.key});
@@ -24,7 +25,7 @@ class _HistoryTabsScreenState extends State<HistoryTabsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this); // Chỉ còn 2 tabs
+    _tabController = TabController(length: 3, vsync: this);
   }
 
   @override
@@ -79,6 +80,7 @@ class _HistoryTabsScreenState extends State<HistoryTabsScreen>
           tabs: const [
             Tab(text: "Giỏ hàng"),
             Tab(text: "Đã mua"),
+            Tab(text: "Tần suất"),
           ],
         ),
       ),
@@ -89,6 +91,7 @@ class _HistoryTabsScreenState extends State<HistoryTabsScreen>
           _CartTab(),
           // Tab 2: Đơn đã mua (completed, cancelled)
           _CompletedOrdersTab(userId: user.uid),
+          MedicineActivityScreen(userId: user.uid),
         ],
       ),
     );

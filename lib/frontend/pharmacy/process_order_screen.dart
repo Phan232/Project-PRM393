@@ -6,7 +6,12 @@ import 'package:shop_app/backend/services/auth_service.dart';
 import 'package:shop_app/frontend/shared/utils/currency_formatter.dart';
 
 class ProcessOrderScreen extends StatefulWidget {
-  const ProcessOrderScreen({super.key});
+  const ProcessOrderScreen({
+    super.key,
+    this.initialOrderId,
+  });
+
+  final String? initialOrderId;
 
   @override
   State<ProcessOrderScreen> createState() => _ProcessOrderScreenState();
@@ -22,6 +27,7 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
   bool loadingPharmacy = true;
   String orderId = "";
   String pharmacyId = "pharmacy_1";
+  String pharmacyName = "Chi nhánh hiện tại";
   DocumentSnapshot? order;
 
   @override
@@ -32,11 +38,33 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
 
   Future<void> _loadPharmacy() async {
     final id = await _authService.getPharmacyId();
+    String name = id;
+    try {
+      final doc =
+          await FirebaseFirestore.instance.collection("pharmacies").doc(id).get();
+      final data = doc.data();
+      if (data != null) {
+        name = (data["name"] ?? id).toString();
+      }
+    } catch (_) {
+      name = id;
+    }
+
     if (!mounted) return;
     setState(() {
       pharmacyId = id;
+      pharmacyName = name;
       loadingPharmacy = false;
     });
+
+    final initialOrderId = widget.initialOrderId;
+    if (initialOrderId != null && initialOrderId.isNotEmpty) {
+      setState(() {
+        scanned = true;
+        orderId = initialOrderId;
+      });
+      await loadOrder(initialOrderId);
+    }
   }
 
   Future<void> loadOrder(String id) async {
@@ -80,7 +108,9 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
       return;
     }
 
-    if (data["qrScanned"] != true) {
+    final receiveType = (data["receiveType"] ?? "pickup").toString();
+
+    if (receiveType == "pickup" && data["qrScanned"] != true) {
       await FirebaseFirestore.instance.collection("orders").doc(id).update({
         "qrScanned": true,
         "qrScannedAt": Timestamp.now(),
@@ -120,9 +150,29 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
       return;
     }
 
-    await FirebaseFirestore.instance.collection("orders").doc(order!.id).update(
-      {"status": status, "updatedAt": Timestamp.now()},
-    );
+    final updates = <String, dynamic>{
+      "status": status,
+      "updatedAt": Timestamp.now(),
+    };
+
+    if (status == "delivering") {
+      updates["deliveryStatus"] = "on_the_way";
+      updates["courierLat"] = 10.7899;
+      updates["courierLng"] = 106.7149;
+      updates["startedDeliveryAt"] = Timestamp.now();
+    }
+
+    if (status == "completed") {
+      updates["deliveryStatus"] = "delivered";
+      updates["courierLat"] = data["customerLat"] ?? 10.7949;
+      updates["courierLng"] = data["customerLng"] ?? 106.7229;
+      updates["completedAt"] = Timestamp.now();
+    }
+
+    await FirebaseFirestore.instance
+        .collection("orders")
+        .doc(order!.id)
+        .update(updates);
 
     await loadOrder(order!.id);
 
@@ -134,6 +184,141 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
         SnackBar(
           content: Text("Đã chuyển trạng thái: ${statusText(status)}"),
           duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.only(top: 60, left: 16, right: 16),
+        ),
+      );
+    }
+  }
+
+  Future<List<_SupplyPharmacyOption>> _loadSupplyOptions(
+    Map<String, dynamic> item,
+  ) async {
+    final medicineId = (item["medicineId"] ?? "").toString();
+    final neededQuantity = int.tryParse("${item["quantity"] ?? 1}") ?? 1;
+    if (medicineId.isEmpty) return [];
+
+    final medicineDoc = await FirebaseFirestore.instance
+        .collection("medicines")
+        .doc(medicineId)
+        .get();
+    final medicineData = medicineDoc.data() ?? {};
+    final stockByPharmacy =
+        medicineData["stockByPharmacy"] as Map<String, dynamic>? ?? {};
+    final pharmacyIds = medicineData["pharmacies"] as List<dynamic>? ?? [];
+    final candidates = <String, int>{};
+
+    if (stockByPharmacy.isNotEmpty) {
+      stockByPharmacy.forEach((id, stockValue) {
+        final stock = int.tryParse("$stockValue") ?? 0;
+        if (id != pharmacyId && stock >= neededQuantity) {
+          candidates[id] = stock;
+        }
+      });
+    } else {
+      for (final idValue in pharmacyIds) {
+        final id = idValue.toString();
+        if (id != pharmacyId) {
+          candidates[id] = neededQuantity;
+        }
+      }
+    }
+
+    final options = <_SupplyPharmacyOption>[];
+    for (final entry in candidates.entries) {
+      final pharmacyDoc = await FirebaseFirestore.instance
+          .collection("pharmacies")
+          .doc(entry.key)
+          .get();
+      final data = pharmacyDoc.data() ?? {};
+      options.add(
+        _SupplyPharmacyOption(
+          id: entry.key,
+          name: (data["name"] ?? entry.key).toString(),
+          address: (data["address"] ?? "").toString(),
+          distance: double.tryParse("${data["distance"] ?? 999}") ?? 999,
+          stock: entry.value,
+        ),
+      );
+    }
+
+    options.sort((a, b) => a.distance.compareTo(b.distance));
+    return options.take(3).toList();
+  }
+
+  Future<void> _requestMedicineSupply(
+    Map<String, dynamic> item,
+    _SupplyPharmacyOption option,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final requestRef =
+        FirebaseFirestore.instance.collection("supplyRequests").doc();
+    final orderRef =
+        FirebaseFirestore.instance.collection("orders").doc(orderId);
+
+    try {
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final orderSnapshot = await transaction.get(orderRef);
+        if (!orderSnapshot.exists) return;
+
+        final orderData = orderSnapshot.data() as Map<String, dynamic>;
+        final medicines = List<dynamic>.from(orderData["medicines"] ?? []);
+        final medicineId = (item["medicineId"] ?? "").toString();
+        final quantity = int.tryParse("${item["quantity"] ?? 1}") ?? 1;
+
+        for (var i = 0; i < medicines.length; i++) {
+          final medicine = Map<String, dynamic>.from(medicines[i] as Map);
+          if (medicine["medicineId"] == medicineId) {
+            medicine["supplyPharmacyId"] = option.id;
+            medicine["supplyPharmacyName"] = option.name;
+            medicine["supplyStatus"] = "requested_transfer";
+            medicine["supplyRequestId"] = requestRef.id;
+            medicines[i] = medicine;
+            break;
+          }
+        }
+
+        transaction.update(orderRef, {
+          "medicines": medicines,
+          "updatedAt": Timestamp.now(),
+        });
+
+        transaction.set(requestRef, {
+          "type": "inter_pharmacy_transfer",
+          "orderId": orderId,
+          "medicineId": medicineId,
+          "medicineName": item["name"] ?? "",
+          "quantity": quantity,
+          "requestingPharmacyId": pharmacyId,
+          "requestingPharmacyName": pharmacyName,
+          "pharmacyId": pharmacyId,
+          "supplyPharmacyId": option.id,
+          "supplyPharmacyName": option.name,
+          "supplyPharmacyAddress": option.address,
+          "status": "pending",
+          "createdAt": Timestamp.now(),
+        });
+      });
+
+      await loadOrder(orderId);
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text("Đã gửi yêu cầu cấp ${item["name"]} tới ${option.name}"),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.only(top: 60, left: 16, right: 16),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text("Không gửi được yêu cầu cấp thuốc: $e"),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.only(top: 60, left: 16, right: 16),
         ),
@@ -181,6 +366,46 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
     );
   }
 
+  Future<void> _assignShipper(String shipperId, String shipperName) async {
+    if (order == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      await FirebaseFirestore.instance.collection("orders").doc(order!.id).update({
+        "shipperId": shipperId,
+        "shipperName": shipperName,
+        "deliveryStatus": "assigned_to_shipper",
+        "assignedShipperAt": Timestamp.now(),
+        "updatedAt": Timestamp.now(),
+      });
+
+      await loadOrder(order!.id);
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text("Đã gán đơn cho shipper $shipperName"),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.only(top: 60, left: 16, right: 16),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text("Không gán được shipper: $e"),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.only(top: 60, left: 16, right: 16),
+        ),
+      );
+    }
+  }
+
   List<Map<String, dynamic>> missingMedicines(Map<String, dynamic> data) {
     final medicines = data["medicines"] as List<dynamic>? ?? [];
 
@@ -203,6 +428,8 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
         return primaryBlue;
       case "ready":
         return Colors.teal;
+      case "delivering":
+        return Colors.deepPurple;
       case "completed":
         return primaryGreen;
       case "cancelled":
@@ -221,6 +448,8 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
         return "Đang chuẩn bị thuốc";
       case "ready":
         return "Đã chuẩn bị xong";
+      case "delivering":
+        return "Đang giao hàng";
       case "completed":
         return "Đã hoàn thành";
       case "cancelled":
@@ -239,6 +468,8 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
         return "Đơn đang được chuẩn bị. Nếu còn thiếu thuốc, cần chờ chi nhánh cung ứng báo đã gom xong.";
       case "ready":
         return "Thuốc đã chuẩn bị xong và sẵn sàng giao/nhận.";
+      case "delivering":
+        return "Nhân viên giao hàng đang di chuyển tới địa chỉ nhận thuốc.";
       case "completed":
         return "Đơn thuốc đã hoàn tất. Không cần xử lý thêm.";
       case "cancelled":
@@ -260,6 +491,7 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
   Widget build(BuildContext context) {
     final data = order?.data() as Map<String, dynamic>?;
     final status = data?["status"] ?? "pending";
+    final receiveType = data?["receiveType"] ?? "pickup";
     final medicines = data?["medicines"] as List<dynamic>? ?? [];
     final missing = data == null ? <Map<String, dynamic>>[] : missingMedicines(data);
 
@@ -269,7 +501,9 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
         backgroundColor: const Color(0xFFFDF7FF),
         elevation: 0,
         foregroundColor: const Color(0xFF1F2937),
-        title: const Text("Quét QR đơn thuốc"),
+        title: Text(widget.initialOrderId == null
+            ? "Quét QR đơn thuốc"
+            : "Xử lý đơn thuốc"),
       ),
       body: loadingPharmacy
           ? const Center(child: CircularProgressIndicator())
@@ -348,8 +582,9 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
                               const SizedBox(height: 10),
                               _MissingMedicinePanel(
                                 missing: missing,
-                                onCreateRequest: () =>
-                                    createSupplyRequests(missing),
+                                pharmacyId: pharmacyId,
+                                loadSupplyOptions: _loadSupplyOptions,
+                                onRequestSupply: _requestMedicineSupply,
                               ),
                             ],
                             const SizedBox(height: 14),
@@ -379,7 +614,17 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
                                     : Colors.grey,
                                 onPressed: () => updateStatus("ready"),
                               ),
-                            if (status == "ready")
+                             if (status == "ready" &&
+                                 receiveType == "delivery" &&
+                                 missing.isEmpty) ...[
+                               _AssignShipperPanel(
+                                 orderData: data ?? {},
+                                 onAssign: _assignShipper,
+                               ),
+                               const _WaitingForShipperHint(),
+                             ],
+                            if (status == "ready" &&
+                                receiveType != "delivery")
                               _ActionButton(
                                 label: missing.isEmpty
                                     ? "Hoàn thành đơn"
@@ -389,6 +634,8 @@ class _ProcessOrderScreenState extends State<ProcessOrderScreen> {
                                     : Colors.grey,
                                 onPressed: () => updateStatus("completed"),
                               ),
+                             if (status == "delivering")
+                               const _DeliveryConfirmationHint(),
                             if (status == "completed")
                               const _CompletedNotice(),
                             const SizedBox(height: 10),
@@ -458,8 +705,14 @@ class _MedicineOrderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final supplyStatus = item["supplyStatus"] ?? "available";
     final supplyPharmacyId = item["supplyPharmacyId"] ?? pharmacyId;
+    final supplyPharmacyName =
+        (item["supplyPharmacyName"] ?? "chi nhánh khác").toString();
     final isMissing = supplyStatus == "pending_transfer" ||
+        supplyStatus == "requested_transfer" ||
         (supplyPharmacyId != pharmacyId && supplyStatus != "transferred");
+    final missingText = supplyStatus == "requested_transfer"
+        ? "Đã gửi yêu cầu tới: $supplyPharmacyName"
+        : "Thiếu - cần chọn chi nhánh còn thuốc";
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -489,7 +742,7 @@ class _MedicineOrderTile extends StatelessWidget {
                 if (isMissing) ...[
                   const SizedBox(height: 6),
                   Text(
-                    "Thiếu - cần gom từ: ${item["supplyPharmacyName"] ?? "chi nhánh khác"}",
+                    missingText,
                     style: const TextStyle(
                       color: Colors.orange,
                       fontWeight: FontWeight.bold,
@@ -522,11 +775,19 @@ class _MedicineOrderTile extends StatelessWidget {
 class _MissingMedicinePanel extends StatelessWidget {
   const _MissingMedicinePanel({
     required this.missing,
-    required this.onCreateRequest,
+    required this.pharmacyId,
+    required this.loadSupplyOptions,
+    required this.onRequestSupply,
   });
 
   final List<Map<String, dynamic>> missing;
-  final VoidCallback onCreateRequest;
+  final String pharmacyId;
+  final Future<List<_SupplyPharmacyOption>> Function(Map<String, dynamic> item)
+      loadSupplyOptions;
+  final Future<void> Function(
+    Map<String, dynamic> item,
+    _SupplyPharmacyOption option,
+  ) onRequestSupply;
 
   @override
   Widget build(BuildContext context) {
@@ -548,23 +809,423 @@ class _MissingMedicinePanel extends StatelessWidget {
               fontWeight: FontWeight.bold,
             ),
           ),
+          const SizedBox(height: 4),
+          Text(
+            "Chi nhánh cung ứng chỉ được gửi thuốc sau khi bạn gửi yêu cầu.",
+            style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+          ),
           const SizedBox(height: 8),
           ...missing.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                "- ${item["name"]} x ${item["quantity"] ?? 0} từ ${item["supplyPharmacyName"] ?? "chi nhánh khác"}",
-              ),
+            (item) => _MissingMedicineRequestCard(
+              item: item,
+              loadSupplyOptions: loadSupplyOptions,
+              onRequestSupply: onRequestSupply,
             ),
           ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: onCreateRequest,
-              icon: const Icon(Icons.inventory_2_rounded),
-              label: const Text("Tạo yêu cầu cấp thuốc"),
+        ],
+      ),
+    );
+  }
+}
+
+class _MissingMedicineRequestCard extends StatelessWidget {
+  const _MissingMedicineRequestCard({
+    required this.item,
+    required this.loadSupplyOptions,
+    required this.onRequestSupply,
+  });
+
+  final Map<String, dynamic> item;
+  final Future<List<_SupplyPharmacyOption>> Function(Map<String, dynamic> item)
+      loadSupplyOptions;
+  final Future<void> Function(
+    Map<String, dynamic> item,
+    _SupplyPharmacyOption option,
+  ) onRequestSupply;
+
+  @override
+  Widget build(BuildContext context) {
+    final supplyStatus = (item["supplyStatus"] ?? "").toString();
+    final supplyName = (item["supplyPharmacyName"] ?? "").toString();
+    final requestAlreadySent = supplyStatus == "requested_transfer";
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.orange.withValues(alpha: 0.24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.medication_rounded, color: Colors.orange),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  "${item["name"] ?? "Thuốc"} x ${item["quantity"] ?? 1}",
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1F2937),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (requestAlreadySent)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.blue.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                "Đã gửi yêu cầu tới ${supplyName.isEmpty ? "chi nhánh cung ứng" : supplyName}. Đang chờ chi nhánh đó gửi thuốc.",
+                style: const TextStyle(
+                  color: _ProcessOrderScreenState.primaryBlue,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+              ),
+            )
+          else
+            FutureBuilder<List<_SupplyPharmacyOption>>(
+              future: loadSupplyOptions(item),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 10),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  );
+                }
+
+                final options = snapshot.data ?? [];
+                if (options.isEmpty) {
+                  return Text(
+                    "Chưa tìm thấy chi nhánh khác còn đủ thuốc này.",
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                  );
+                }
+
+                return Column(
+                  children: options.map((option) {
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF7F9FC),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFE5EAF3)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.storefront_rounded,
+                            color: _ProcessOrderScreenState.primaryGreen,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  option.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  "Còn ${option.stock} • ${option.distanceText}",
+                                  style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                if (option.address.isNotEmpty)
+                                  Text(
+                                    option.address,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.grey.shade500,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            onPressed: () => onRequestSupply(item, option),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor:
+                                  _ProcessOrderScreenState.primaryGreen,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                            ),
+                            child: const Text("Gửi yêu cầu"),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SupplyPharmacyOption {
+  const _SupplyPharmacyOption({
+    required this.id,
+    required this.name,
+    required this.address,
+    required this.distance,
+    required this.stock,
+  });
+
+  final String id;
+  final String name;
+  final String address;
+  final double distance;
+  final int stock;
+
+  String get distanceText {
+    if (distance >= 999) return "chưa có khoảng cách";
+    return "${distance.toStringAsFixed(1)} km";
+  }
+}
+
+class _AssignShipperPanel extends StatelessWidget {
+  const _AssignShipperPanel({
+    required this.orderData,
+    required this.onAssign,
+  });
+
+  final Map<String, dynamic> orderData;
+  final Future<void> Function(String shipperId, String shipperName) onAssign;
+
+  @override
+  Widget build(BuildContext context) {
+    final assignedShipperId = (orderData["shipperId"] ?? "").toString();
+    final assignedShipperName = (orderData["shipperName"] ?? "").toString();
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE8E0EC)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.badge_rounded, color: Colors.deepPurple),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      "Chỉ định shipper giao đơn",
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      assignedShipperName.isEmpty
+                          ? "Chọn shipper trước khi shipper nhận đơn và cập nhật GPS."
+                          : "Đang gán cho: $assignedShipperName",
+                      style: TextStyle(
+                        color: assignedShipperName.isEmpty
+                            ? Colors.grey.shade600
+                            : Colors.deepPurple,
+                        fontWeight: assignedShipperName.isEmpty
+                            ? FontWeight.w600
+                            : FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance
+                .collection("users")
+                .where("role", isEqualTo: "shipper")
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: const LinearProgressIndicator(minHeight: 4),
+                );
+              }
+
+              if (snapshot.hasError) {
+                return Text(
+                  "Không tải được danh sách shipper: ${snapshot.error}",
+                  style: const TextStyle(
+                    color: Colors.red,
+                    fontWeight: FontWeight.w700,
+                  ),
+                );
+              }
+
+              final shippers = (snapshot.data?.docs ?? []).toList()
+                ..sort((a, b) {
+                  final aData = a.data() as Map<String, dynamic>;
+                  final bData = b.data() as Map<String, dynamic>;
+                  final aName = (aData["name"] ?? aData["email"] ?? "")
+                      .toString()
+                      .toLowerCase();
+                  final bName = (bData["name"] ?? bData["email"] ?? "")
+                      .toString()
+                      .toLowerCase();
+                  return aName.compareTo(bName);
+                });
+
+              if (shippers.isEmpty) {
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Colors.orange.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: const Text(
+                    "Chưa có tài khoản shipper. Hãy tạo tài khoản role Shipper để gán đơn giao thuốc.",
+                    style: TextStyle(
+                      color: Colors.orange,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                );
+              }
+
+              return Column(
+                children: shippers.map((doc) {
+                  final userData = doc.data() as Map<String, dynamic>;
+                  final name = (userData["name"] ??
+                          userData["fullName"] ??
+                          userData["email"] ??
+                          "Shipper")
+                      .toString();
+                  final email = (userData["email"] ?? "").toString();
+                  final phone = (userData["phone"] ?? "").toString();
+                  final isAssigned = assignedShipperId == doc.id;
+                  final subtitle = [
+                    if (email.isNotEmpty) email,
+                    if (phone.isNotEmpty) phone,
+                  ].join(" • ");
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isAssigned
+                          ? Colors.deepPurple.withValues(alpha: 0.08)
+                          : const Color(0xFFF8F9FB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isAssigned
+                            ? Colors.deepPurple.withValues(alpha: 0.35)
+                            : const Color(0xFFE5E7EB),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: isAssigned
+                              ? Colors.deepPurple
+                              : Colors.grey.shade300,
+                          foregroundColor:
+                              isAssigned ? Colors.white : Colors.grey.shade800,
+                          child: Text(
+                            name.trim().isEmpty
+                                ? "S"
+                                : name.trim()[0].toUpperCase(),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              if (subtitle.isNotEmpty)
+                                Text(
+                                  subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          onPressed: isAssigned
+                              ? null
+                              : () {
+                                  onAssign(doc.id, name);
+                                },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.deepPurple,
+                            side: BorderSide(
+                              color: isAssigned
+                                  ? Colors.deepPurple.withValues(alpha: 0.25)
+                                  : Colors.deepPurple,
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          child: Text(isAssigned ? "Đã gán" : "Gán"),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              );
+            },
           ),
         ],
       ),
@@ -605,6 +1266,76 @@ class _ActionButton extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _DeliveryConfirmationHint extends StatelessWidget {
+  const _DeliveryConfirmationHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.deepPurple.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.deepPurple.withValues(alpha: 0.2)),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.delivery_dining_rounded, color: Colors.deepPurple),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              "Shipper đang giao thuốc tới khách. Trạng thái hoàn thành sẽ do shipper cập nhật sau khi bàn giao tại địa chỉ nhận.",
+              style: TextStyle(
+                color: Colors.deepPurple,
+                fontWeight: FontWeight.w700,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WaitingForShipperHint extends StatelessWidget {
+  const _WaitingForShipperHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.deepPurple.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.deepPurple.withValues(alpha: 0.2)),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.delivery_dining_rounded, color: Colors.deepPurple),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              "Đơn đã sẵn sàng giao. Shipper sẽ đăng nhập, nhận đơn này và cập nhật GPS thật trong quá trình giao hàng.",
+              style: TextStyle(
+                color: Colors.deepPurple,
+                fontWeight: FontWeight.w700,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

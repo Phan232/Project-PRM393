@@ -196,6 +196,13 @@ class OrderHistoryDetailScreen extends StatelessWidget {
                       _InfoLine(
                         label: "Chi nhánh",
                         value: data["pickupPharmacyName"] ?? "",
+                      )
+                    else
+                      _InfoLine(
+                        label: "Nhà thuốc",
+                        value: data["fulfillmentPharmacyName"] ??
+                            data["pickupPharmacyName"] ??
+                            "",
                       ),
                     _InfoLine(
                       label: "Hình thức",

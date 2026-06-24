@@ -42,8 +42,8 @@ class _PharmacyMainScreenState extends State<PharmacyMainScreen> {
             label: "Gom đơn",
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.qr_code_scanner_rounded),
-            label: "Quét QR",
+            icon: Icon(Icons.fact_check_rounded),
+            label: "Xử lý",
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.person_rounded),

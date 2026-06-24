@@ -107,6 +107,78 @@ class _AggregationManagementScreenState
   }
 
   // Cập nhật trạng thái toàn bộ đơn hàng
+  Future<void> _sendRequestedMedicine({
+    required String requestId,
+    required String orderId,
+    required String medicineId,
+    required int quantity,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final requestRef =
+        FirebaseFirestore.instance.collection("supplyRequests").doc(requestId);
+    final orderRef =
+        FirebaseFirestore.instance.collection("orders").doc(orderId);
+    final medicineRef =
+        FirebaseFirestore.instance.collection("medicines").doc(medicineId);
+
+    try {
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final orderSnapshot = await transaction.get(orderRef);
+        if (!orderSnapshot.exists) return;
+
+        final orderData = orderSnapshot.data() as Map<String, dynamic>;
+        final medicines = List<dynamic>.from(orderData["medicines"] ?? []);
+
+        for (var i = 0; i < medicines.length; i++) {
+          final med = Map<String, dynamic>.from(medicines[i] as Map);
+          if (med["medicineId"] == medicineId &&
+              med["supplyRequestId"] == requestId) {
+            med["supplyStatus"] = "transferred";
+            med["transferredAt"] = Timestamp.now();
+            medicines[i] = med;
+            break;
+          }
+        }
+
+        transaction.update(orderRef, {
+          "medicines": medicines,
+          "updatedAt": Timestamp.now(),
+        });
+        transaction.update(requestRef, {
+          "status": "sent",
+          "sentAt": Timestamp.now(),
+        });
+        transaction.update(medicineRef, {
+          "stockByPharmacy.$_myPharmacyId": FieldValue.increment(-quantity),
+        });
+      });
+
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text("Đã gửi thuốc cho chi nhánh yêu cầu"),
+          backgroundColor: primaryGreen,
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.only(top: 60, left: 16, right: 16),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text("Không gửi được thuốc: $e"),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.only(top: 60, left: 16, right: 16),
+        ),
+      );
+    }
+  }
+
   Future<void> _updateOrderStatus(String orderId, String status) async {
     // Lưu messenger trước khi thực hiện async operations
     final messenger = ScaffoldMessenger.of(context);
@@ -335,7 +407,10 @@ class _AggregationManagementScreenState
                           if (!isLocal) {
                             if (supplyStatus == "pending_transfer") {
                               statusColor = Colors.orange;
-                              statusText = "Cần gom từ: $supplyName";
+                              statusText = "Thiếu - cần gửi yêu cầu cấp thuốc";
+                            } else if (supplyStatus == "requested_transfer") {
+                              statusColor = Colors.blue;
+                              statusText = "Đã gửi yêu cầu tới: $supplyName";
                             } else if (supplyStatus == "transferred") {
                               statusColor = Colors.green;
                               statusText = "Đã gom xong từ: $supplyName";
@@ -388,7 +463,7 @@ class _AggregationManagementScreenState
                                   ),
                                 ),
                                 if (!isLocal &&
-                                    supplyStatus == "pending_transfer")
+                                    supplyStatus == "sent_transfer")
                                   ElevatedButton(
                                     onPressed: () =>
                                         _updateMedicineSupplyStatus(
@@ -457,6 +532,134 @@ class _AggregationManagementScreenState
   // TAB 2: YÊU CẦU CẤP THUỐC (SUPPLY REQUESTS)
   // ============================================
   Widget _buildMySupplyRequestsTab() {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection("supplyRequests")
+          .where("supplyPharmacyId", isEqualTo: _myPharmacyId)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final requests = (snapshot.data?.docs ?? []).where((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          final status = (data["status"] ?? "pending").toString();
+          return status == "pending" || status == "requested";
+        }).toList();
+
+        if (requests.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.done_all_rounded,
+                  size: 64,
+                  color: Colors.green.withValues(alpha: 0.5),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  "Không có yêu cầu cấp thuốc từ chi nhánh khác",
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(12),
+          itemCount: requests.length,
+          itemBuilder: (context, index) {
+            final doc = requests[index];
+            final data = doc.data() as Map<String, dynamic>;
+            final quantity = int.tryParse("${data["quantity"] ?? 1}") ?? 1;
+
+            return Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: Colors.deepOrange.shade50,
+                      radius: 22,
+                      child: const Icon(Icons.outbox, color: Colors.deepOrange),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "${data["medicineName"] ?? "Thuốc"}",
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            "Số lượng cần cấp: $quantity",
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            "Gửi đến: ${data["requestingPharmacyName"] ?? data["requestingPharmacyId"] ?? "Chi nhánh yêu cầu"}",
+                            style: TextStyle(
+                              color: Colors.blue.shade800,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            "Đơn hàng: ${data["orderId"] ?? ""}",
+                            style: TextStyle(
+                              color: Colors.grey.shade500,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: () => _sendRequestedMedicine(
+                        requestId: doc.id,
+                        orderId: (data["orderId"] ?? "").toString(),
+                        medicineId: (data["medicineId"] ?? "").toString(),
+                        quantity: quantity,
+                      ),
+                      icon: const Icon(Icons.local_shipping, size: 16),
+                      label: const Text("Gửi thuốc"),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.deepOrange,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection("orders")

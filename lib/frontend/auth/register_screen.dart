@@ -112,7 +112,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final themeColor = role == "user" ? AppColors.primary : AppColors.secondary;
+    final themeColor = role == "user"
+        ? AppColors.primary
+        : role == "pharmacy"
+            ? AppColors.secondary
+            : Colors.deepOrange;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFE),
@@ -169,6 +173,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         onTap: () => setState(() => role = "pharmacy"),
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _RoleButton(
+                        selected: role == "shipper",
+                        icon: Icons.delivery_dining_rounded,
+                        label: "Shipper",
+                        color: Colors.deepOrange,
+                        onTap: () => setState(() => role = "shipper"),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -198,7 +212,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     AppTextField(
                       controller: nameController,
-                      hint: role == "user" ? "Họ và tên" : "Tên hiệu thuốc",
+                      hint: role == "user"
+                          ? "Họ và tên"
+                          : role == "pharmacy"
+                              ? "Tên hiệu thuốc"
+                              : "Tên shipper",
                       prefixIcon: Icons.badge_outlined,
                     ),
                     const SizedBox(height: 16),

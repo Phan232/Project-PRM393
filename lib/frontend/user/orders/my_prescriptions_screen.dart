@@ -4,6 +4,7 @@ import 'package:shop_app/backend/services/auth_service.dart';
 
 import 'package:shop_app/frontend/shared/utils/currency_formatter.dart';
 import 'package:shop_app/frontend/user/orders/edit_order_screen.dart';
+import 'package:shop_app/frontend/user/orders/order_timeline_screen.dart';
 import 'package:shop_app/frontend/user/orders/prescription_order_detail_screen.dart';
 
 class MyPrescriptionsScreen extends StatelessWidget {
@@ -18,6 +19,7 @@ class MyPrescriptionsScreen extends StatelessWidget {
         return Colors.orange;
       case "preparing":
       case "ready":
+      case "delivering":
         return primaryBlue;
       case "completed":
         return primaryGreen;
@@ -29,6 +31,10 @@ class MyPrescriptionsScreen extends StatelessWidget {
   }
 
   String getStatusText(String status) {
+    if (status == "delivering") {
+      return "Đang giao hàng";
+    }
+
     switch (status) {
       case "pending":
         return "Đang chờ xử lý";
@@ -53,6 +59,8 @@ class MyPrescriptionsScreen extends StatelessWidget {
         return Icons.inventory_2_rounded;
       case "ready":
         return Icons.check_circle_outline_rounded;
+      case "delivering":
+        return Icons.delivery_dining_rounded;
       case "completed":
         return Icons.task_alt_rounded;
       case "cancelled":
@@ -141,7 +149,8 @@ class MyPrescriptionsScreen extends StatelessWidget {
           final orders = allOrders.where((doc) {
             final data = doc.data() as Map<String, dynamic>;
             final status = data["status"] ?? "";
-            return ["pending", "preparing", "ready"].contains(status);
+            return ["pending", "preparing", "ready", "delivering"]
+                .contains(status);
           }).toList();
 
           if (orders.isEmpty) {
@@ -184,6 +193,13 @@ class MyPrescriptionsScreen extends StatelessWidget {
               final data = order.data() as Map<String, dynamic>;
               final status = data["status"] ?? "";
               final createdAt = data["createdAt"] as Timestamp?;
+              final receiveType = (data["receiveType"] ?? "delivery").toString();
+              final pharmacyName = receiveType == "pickup"
+                  ? (data["pickupPharmacyName"] ?? "").toString()
+                  : (data["fulfillmentPharmacyName"] ??
+                          data["pickupPharmacyName"] ??
+                          "")
+                      .toString();
               final dateStr = createdAt != null
                   ? _formatDate(createdAt.toDate())
                   : "";
@@ -293,14 +309,54 @@ class MyPrescriptionsScreen extends StatelessWidget {
                               tooltip: 'Chỉnh sửa đơn',
                             )
                           else
-                            Icon(
-                              Icons.qr_code_2_rounded,
-                              color: primaryBlue,
-                              size: 28,
+                            IconButton(
+                              icon: Icon(
+                                Icons.timeline_rounded,
+                                color: primaryBlue,
+                                size: 26,
+                              ),
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => OrderTimelineScreen(
+                                      orderId: order.id,
+                                    ),
+                                  ),
+                                );
+                              },
+                              tooltip: 'Theo dõi tiến độ',
                             ),
                         ],
                       ),
                       const SizedBox(height: 12),
+                      if (pharmacyName.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.local_pharmacy_rounded,
+                              size: 16,
+                              color: Colors.grey.shade600,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                receiveType == "pickup"
+                                    ? "Nhận tại: $pharmacyName"
+                                    : "Nhà thuốc xử lý: $pharmacyName",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.grey.shade700,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       Divider(color: Colors.grey.shade200, height: 1),
                       const SizedBox(height: 12),
                       Row(

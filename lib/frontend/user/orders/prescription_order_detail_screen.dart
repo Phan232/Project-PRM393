@@ -11,6 +11,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import 'package:shop_app/frontend/shared/utils/currency_formatter.dart';
 import 'package:shop_app/frontend/shared/utils/notification_helper.dart';
+import 'package:shop_app/frontend/user/orders/delivery_tracking_screen.dart';
+import 'package:shop_app/frontend/user/orders/order_timeline_screen.dart';
 
 class PrescriptionOrderDetailScreen extends StatefulWidget {
   const PrescriptionOrderDetailScreen({
@@ -103,6 +105,7 @@ class _PrescriptionOrderDetailScreenState
         return Colors.orange;
       case "preparing":
       case "ready":
+      case "delivering":
         return primaryBlue;
       case "completed":
         return primaryGreen;
@@ -114,6 +117,10 @@ class _PrescriptionOrderDetailScreenState
   }
 
   String getStatusText(String status) {
+    if (status == "delivering") {
+      return "Đang giao hàng";
+    }
+
     switch (status) {
       case "pending":
         return "Đang chờ xử lý";
@@ -131,6 +138,10 @@ class _PrescriptionOrderDetailScreenState
   }
 
   String getStatusDescription(String status) {
+    if (status == "delivering") {
+      return "Nhân viên giao hàng đang di chuyển tới địa chỉ nhận thuốc";
+    }
+
     switch (status) {
       case "pending":
         return "Hiệu thuốc đang xác nhận đơn hàng của bạn";
@@ -179,8 +190,9 @@ class _PrescriptionOrderDetailScreenState
           final data = snapshot.data!.data() as Map<String, dynamic>;
           final status = data["status"] ?? "";
           final medicines = data["medicines"] as List<dynamic>? ?? [];
-          final receiveType = data["receiveType"] ?? "delivery";
+          final receiveType = (data["receiveType"] ?? "delivery").toString();
           final createdAt = data["createdAt"] as Timestamp?;
+          final isPickup = receiveType == "pickup";
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -188,6 +200,7 @@ class _PrescriptionOrderDetailScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Mã QR Card
+                if (isPickup) ...[
                 RepaintBoundary(
                   key: _qrKey,
                   child: Container(
@@ -199,13 +212,13 @@ class _PrescriptionOrderDetailScreenState
                         end: Alignment.bottomRight,
                         colors: [
                           primaryBlue,
-                          primaryBlue.withValues(alpha: 0.8),
+                          primaryBlue.withValues(alpha: 0.82),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
-                          color: primaryBlue.withValues(alpha: 0.3),
+                          color: primaryBlue.withValues(alpha: 0.24),
                           blurRadius: 20,
                           offset: const Offset(0, 10),
                         ),
@@ -221,7 +234,7 @@ class _PrescriptionOrderDetailScreenState
                           ),
                           child: QrImageView(
                             data: widget.orderId,
-                            size: 200,
+                            size: 210,
                             backgroundColor: Colors.white,
                           ),
                         ),
@@ -249,7 +262,7 @@ class _PrescriptionOrderDetailScreenState
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: 0.5,
                             ),
                           ),
@@ -259,8 +272,9 @@ class _PrescriptionOrderDetailScreenState
                           "Đưa mã này cho ${receiveType == 'pickup' ? 'hiệu thuốc' : 'nhân viên giao hàng'} để nhận thuốc",
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
+                            color: Colors.white.withValues(alpha: 0.92),
                             fontSize: 13,
+                            height: 1.35,
                           ),
                         ),
                       ],
@@ -294,6 +308,17 @@ class _PrescriptionOrderDetailScreenState
                   ),
                 ),
                 const SizedBox(height: 20),
+                ] else ...[
+                  _DeliveryOrderNotice(
+                    orderId: widget.orderId,
+                    shipperName: (data["shipperName"] ?? "").toString(),
+                    deliveryAddress: (data["deliveryAddress"] ??
+                            data["address"] ??
+                            "")
+                        .toString(),
+                  ),
+                  const SizedBox(height: 20),
+                ],
 
                 // Trạng thái Card
                 Container(
@@ -351,6 +376,52 @@ class _PrescriptionOrderDetailScreenState
                 ),
                 const SizedBox(height: 20),
 
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => OrderTimelineScreen(
+                                orderId: widget.orderId,
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.timeline_rounded),
+                        label: const Text("Xem tiến độ"),
+                      ),
+                    ),
+                    if (receiveType == "delivery") ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => DeliveryTrackingScreen(
+                                  orderId: widget.orderId,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.map_rounded),
+                          label: const Text("Bản đồ"),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primaryGreen,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 20),
+
                 // Thông tin đơn hàng
                 _SectionTitle(title: "Thông tin đơn hàng"),
                 const SizedBox(height: 10),
@@ -371,6 +442,13 @@ class _PrescriptionOrderDetailScreenState
                       _InfoLine(
                         label: "Chi nhánh",
                         value: data["pickupPharmacyName"] ?? "",
+                      )
+                    else
+                      _InfoLine(
+                        label: "Nhà thuốc",
+                        value: data["fulfillmentPharmacyName"] ??
+                            data["pickupPharmacyName"] ??
+                            "",
                       ),
                     _InfoLine(
                       label: "Hình thức",
@@ -514,6 +592,94 @@ class _SectionTitle extends StatelessWidget {
         fontSize: 16,
         fontWeight: FontWeight.bold,
         color: Color(0xFF1F2937),
+      ),
+    );
+  }
+}
+
+class _DeliveryOrderNotice extends StatelessWidget {
+  const _DeliveryOrderNotice({
+    required this.orderId,
+    required this.shipperName,
+    required this.deliveryAddress,
+  });
+
+  final String orderId;
+  final String shipperName;
+  final String deliveryAddress;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasShipper = shipperName.trim().isNotEmpty;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            const Color(0xFF00B050),
+            const Color(0xFF0052CC).withValues(alpha: 0.88),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0052CC).withValues(alpha: 0.18),
+            blurRadius: 18,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.local_shipping_rounded,
+            color: Colors.white,
+            size: 42,
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            "Đơn giao tận nhà",
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            hasShipper
+                ? "Shipper $shipperName sẽ đến nhà thuốc lấy thuốc và giao tới địa chỉ của bạn."
+                : "Nhà thuốc sẽ chọn shipper sau khi chuẩn bị xong thuốc. Bạn không cần đưa mã QR cho đơn này.",
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.94),
+              height: 1.35,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              deliveryAddress.isEmpty
+                  ? "Mã đơn: #$orderId"
+                  : "Giao tới: $deliveryAddress",
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

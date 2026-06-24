@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shop_app/frontend/user/home/home_screen.dart';
 import 'package:shop_app/backend/models/order.dart';
 import 'package:shop_app/frontend/pharmacy/pharmacy_list_screen.dart';
+import 'package:shop_app/frontend/user/orders/order_timeline_screen.dart';
 import 'package:shop_app/frontend/user/orders/qr_screen.dart';
 import 'package:shop_app/backend/services/auth_service.dart';
 import 'package:shop_app/backend/services/cart_service.dart';
@@ -186,6 +187,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         "deliveryAddress": addressController.text.trim(),
         "totalPrice": widget.totalPrice,
         "status": "pending",
+        "qrRequired": receiveType == "pickup",
         "qrScanned": false,
         "createdAt": Timestamp.now(),
         "updatedAt": Timestamp.now(),
@@ -203,6 +205,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       } else {
         orderData["pickupPharmacyId"] = "pharmacy_1";
         orderData["pickupPharmacyName"] = "Long Châu Quận 1";
+        orderData["deliveryStatus"] = "waiting_for_shipper";
+        orderData["storeLat"] = 10.7769;
+        orderData["storeLng"] = 106.7009;
+        orderData["customerLat"] = 10.7949;
+        orderData["customerLng"] = 106.7229;
+        orderData["courierLat"] = 10.7769;
+        orderData["courierLng"] = 106.7009;
       }
 
       await FirebaseFirestore.instance
@@ -216,7 +225,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       Navigator.pop(context);
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => QRScreen(orderId: orderId)),
+        MaterialPageRoute(
+          builder: (_) => receiveType == "pickup"
+              ? QRScreen(orderId: orderId)
+              : OrderTimelineScreen(orderId: orderId),
+        ),
       );
     } catch (e) {
       if (mounted) Navigator.pop(context);
@@ -410,7 +423,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                   ),
                   child: Text(
-                    receiveType == "pickup" ? "Xác nhận" : "Tạo mã QR",
+                    receiveType == "pickup"
+                        ? "Xác nhận và tạo mã QR"
+                        : "Đặt đơn giao hàng",
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,

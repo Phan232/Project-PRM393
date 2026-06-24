@@ -21,7 +21,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Shop App - Pharmacy',
+      title: 'Long Châu',
       theme: AppTheme.lightTheme(),
       home: const SplashScreen(),
     );

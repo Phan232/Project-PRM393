@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shop_app/backend/services/auth_service.dart';
 import 'package:shop_app/frontend/shared/utils/currency_formatter.dart';
 import 'package:shop_app/frontend/pharmacy/order_detail_screen.dart';
+import 'package:shop_app/frontend/pharmacy/process_order_screen.dart';
 
 class PharmacyNotificationsScreen extends StatefulWidget {
   const PharmacyNotificationsScreen({super.key});
@@ -41,6 +42,7 @@ class _PharmacyNotificationsScreenState
         return Colors.orange;
       case "preparing":
       case "ready":
+      case "delivering":
         return Colors.blue;
       case "completed":
         return primaryGreen;
@@ -59,6 +61,8 @@ class _PharmacyNotificationsScreenState
         return "Đang chuẩn bị thuốc";
       case "ready":
         return "Sẵn sàng giao thuốc";
+      case "delivering":
+        return "Đang giao thuốc";
       case "completed":
         return "Đã hoàn thành";
       case "cancelled":
@@ -76,6 +80,8 @@ class _PharmacyNotificationsScreenState
         return Icons.inventory_2_rounded;
       case "ready":
         return Icons.check_circle_outline_rounded;
+      case "delivering":
+        return Icons.delivery_dining_rounded;
       case "completed":
         return Icons.task_alt_rounded;
       case "cancelled":
@@ -94,6 +100,8 @@ class _PharmacyNotificationsScreenState
         return "Đơn của $customerName đang được chuẩn bị";
       case "ready":
         return "Đơn của $customerName đã sẵn sàng để giao";
+      case "delivering":
+        return "Shipper đang giao đơn của $customerName";
       case "completed":
         return "Đã hoàn thành giao thuốc cho $customerName";
       default:
@@ -153,7 +161,8 @@ class _PharmacyNotificationsScreenState
 
           final orders = (snapshot.data?.docs ?? []).where((doc) {
             final data = doc.data() as Map<String, dynamic>;
-            return data["qrScanned"] == true;
+            final receiveType = (data["receiveType"] ?? "pickup").toString();
+            return receiveType == "delivery" || data["qrScanned"] == true;
           }).toList();
 
           if (orders.isEmpty) {
@@ -195,6 +204,7 @@ class _PharmacyNotificationsScreenState
               final order = orders[index];
               final data = order.data() as Map<String, dynamic>;
               final status = data["status"] ?? "";
+              final receiveType = (data["receiveType"] ?? "pickup").toString();
               final updatedAt = data["updatedAt"] as Timestamp?;
               final dateStr = updatedAt != null
                   ? _formatDate(updatedAt.toDate())
@@ -207,12 +217,13 @@ class _PharmacyNotificationsScreenState
               return InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: () {
+                  final isActive = !["completed", "cancelled"].contains(status);
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => OrderDetailScreen(
-                        orderId: order.id,
-                      ),
+                      builder: (_) => isActive
+                          ? ProcessOrderScreen(initialOrderId: order.id)
+                          : OrderDetailScreen(orderId: order.id),
                     ),
                   );
                 },
@@ -315,6 +326,25 @@ class _PharmacyNotificationsScreenState
                             const SizedBox(height: 8),
                             Row(
                               children: [
+                                Icon(
+                                  receiveType == "delivery"
+                                      ? Icons.local_shipping_outlined
+                                      : Icons.qr_code_rounded,
+                                  size: 14,
+                                  color: Colors.grey.shade600,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  receiveType == "delivery"
+                                      ? "Giao tận nhà"
+                                      : "Nhận tại quầy",
+                                  style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
                                 Icon(
                                   Icons.access_time_rounded,
                                   size: 14,
