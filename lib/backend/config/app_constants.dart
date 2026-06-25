@@ -18,6 +18,7 @@ class AppConstants {
   // User Roles
   static const String roleUser = "user";
   static const String rolePharmacy = "pharmacy";
+  static const String roleShipper = "shipper";
   static const String roleAdmin = "admin";
   
   // Order Status

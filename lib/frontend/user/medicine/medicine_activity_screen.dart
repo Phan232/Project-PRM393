@@ -206,13 +206,14 @@ class MedicineActivityScreen extends StatelessWidget {
       final status = (data['status'] ?? '').toString();
       if (status != 'completed') continue;
 
-      final createdAt = data['createdAt'];
-      if (createdAt is! Timestamp) continue;
+      final activityAt =
+          data['completedAt'] ?? data['deliveredAt'] ?? data['createdAt'];
+      if (activityAt is! Timestamp) continue;
 
       final day = DateTime(
-        createdAt.toDate().year,
-        createdAt.toDate().month,
-        createdAt.toDate().day,
+        activityAt.toDate().year,
+        activityAt.toDate().month,
+        activityAt.toDate().day,
       );
       final medicines = data['medicines'] as List<dynamic>? ?? [];
 

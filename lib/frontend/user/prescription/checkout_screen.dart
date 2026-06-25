@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:shop_app/frontend/user/home/home_screen.dart';
 import 'package:shop_app/backend/models/order.dart';
 import 'package:shop_app/frontend/pharmacy/pharmacy_list_screen.dart';
-import 'package:shop_app/frontend/user/orders/order_timeline_screen.dart';
 import 'package:shop_app/frontend/user/orders/qr_screen.dart';
 import 'package:shop_app/backend/services/auth_service.dart';
 import 'package:shop_app/backend/services/cart_service.dart';
 import 'package:shop_app/frontend/shared/utils/currency_formatter.dart';
+import 'package:shop_app/frontend/shared/theme/app_theme.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({
@@ -25,8 +25,8 @@ class CheckoutScreen extends StatefulWidget {
 }
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
-  static const Color primaryBlue = Color(0xFF0052CC);
-  static const Color primaryGreen = Color(0xFF00B050);
+  static const Color primaryBlue = AppColors.primary;
+  static const Color primaryGreen = AppColors.secondary;
 
   final nameController = TextEditingController();
   final phoneController = TextEditingController();
@@ -37,6 +37,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String? selectedPharmacyId;
   String? selectedPharmacyName;
   String? selectedPharmacyAddress;
+  double? selectedPharmacyLat;
+  double? selectedPharmacyLng;
   bool loadingUserInfo = true;
 
   @override
@@ -61,13 +63,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     try {
-      final doc =
-          await FirebaseFirestore.instance.collection("users").doc(user.uid).get();
+      final doc = await FirebaseFirestore.instance
+          .collection("users")
+          .doc(user.uid)
+          .get();
       final data = doc.data() ?? {};
 
       if (!mounted) return;
       setState(() {
-        nameController.text = (data["name"] ?? user.displayName ?? "").toString();
+        nameController.text = (data["name"] ?? user.displayName ?? "")
+            .toString();
         phoneController.text = (data["phone"] ?? "").toString();
         addressController.text = (data["address"] ?? "").toString();
         loadingUserInfo = false;
@@ -93,6 +98,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
+    if (receiveType == "delivery" && selectedPharmacyId == null) {
+      showMessage("Vui lòng chọn hiệu thuốc muốn mua");
+      return;
+    }
+
     if (receiveType == "delivery" && addressController.text.trim().isEmpty) {
       showMessage("Vui lòng nhập địa chỉ nhận thuốc");
       return;
@@ -112,7 +122,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         var supplyName = "";
         var supplyStatusValue = "available";
 
-        if (receiveType == "pickup") {
+        if (selectedPharmacyId != null) {
           final doc = await FirebaseFirestore.instance
               .collection("medicines")
               .doc(item.medicineId)
@@ -125,21 +135,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 medData["stockByPharmacy"] as Map<String, dynamic>? ?? {};
             final selectedStock =
                 int.tryParse("${stockByPharmacy[selectedPharmacyId] ?? 0}") ??
-                    0;
+                0;
 
             if (medPharmacies.contains(selectedPharmacyId) &&
                 selectedStock >= item.quantity) {
               supplyId = selectedPharmacyId!;
               supplyName = selectedPharmacyName!;
             } else if (medPharmacies.isNotEmpty) {
-              final firstPharId = medPharmacies.firstWhere(
-                (id) {
-                  final stock =
-                      int.tryParse("${stockByPharmacy[id] ?? 0}") ?? 0;
-                  return stock >= item.quantity;
-                },
-                orElse: () => medPharmacies.first,
-              ).toString();
+              final firstPharId = medPharmacies.firstWhere((id) {
+                final stock = int.tryParse("${stockByPharmacy[id] ?? 0}") ?? 0;
+                return stock >= item.quantity;
+              }, orElse: () => medPharmacies.first).toString();
               final pharDoc = await FirebaseFirestore.instance
                   .collection("pharmacies")
                   .doc(firstPharId)
@@ -147,7 +153,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               supplyId = firstPharId;
               supplyName = pharDoc.exists
                   ? ((pharDoc.data() as Map<String, dynamic>)["name"] ??
-                      "Nhà thuốc liên kết")
+                        "Nhà thuốc liên kết")
                   : selectedPharmacyName!;
               supplyStatusValue = "pending_transfer";
             } else {
@@ -159,8 +165,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             supplyName = selectedPharmacyName!;
           }
         } else {
-          supplyId = "pharmacy_1";
-          supplyName = "Long Châu Quận 1";
+          supplyId = "";
+          supplyName = "";
         }
 
         medicinesList.add({
@@ -187,15 +193,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         "deliveryAddress": addressController.text.trim(),
         "totalPrice": widget.totalPrice,
         "status": "pending",
-        "qrRequired": receiveType == "pickup",
+        "qrRequired": true,
         "qrScanned": false,
         "createdAt": Timestamp.now(),
         "updatedAt": Timestamp.now(),
         "receiveType": receiveType,
-        "fulfillmentPharmacyId":
-            receiveType == "pickup" ? selectedPharmacyId : "pharmacy_1",
-        "fulfillmentPharmacyName":
-            receiveType == "pickup" ? selectedPharmacyName : "Long Châu Quận 1",
+        "fulfillmentPharmacyId": selectedPharmacyId,
+        "fulfillmentPharmacyName": selectedPharmacyName,
         "medicines": medicinesList,
       };
 
@@ -203,15 +207,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         orderData["pickupPharmacyId"] = selectedPharmacyId;
         orderData["pickupPharmacyName"] = selectedPharmacyName;
       } else {
-        orderData["pickupPharmacyId"] = "pharmacy_1";
-        orderData["pickupPharmacyName"] = "Long Châu Quận 1";
-        orderData["deliveryStatus"] = "waiting_for_shipper";
-        orderData["storeLat"] = 10.7769;
-        orderData["storeLng"] = 106.7009;
+        orderData["deliveryPharmacyId"] = selectedPharmacyId;
+        orderData["deliveryPharmacyName"] = selectedPharmacyName;
+        orderData["deliveryPharmacyAddress"] = selectedPharmacyAddress;
+        orderData["deliveryStatus"] = "waiting_for_pharmacy";
+        orderData["deliveryQrScanned"] = false;
+        orderData["storeLat"] = selectedPharmacyLat ?? 10.7769;
+        orderData["storeLng"] = selectedPharmacyLng ?? 106.7009;
         orderData["customerLat"] = 10.7949;
         orderData["customerLng"] = 106.7229;
-        orderData["courierLat"] = 10.7769;
-        orderData["courierLng"] = 106.7009;
+        orderData["courierLat"] = selectedPharmacyLat ?? 10.7769;
+        orderData["courierLng"] = selectedPharmacyLng ?? 106.7009;
       }
 
       await FirebaseFirestore.instance
@@ -225,11 +231,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       Navigator.pop(context);
       Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => receiveType == "pickup"
-              ? QRScreen(orderId: orderId)
-              : OrderTimelineScreen(orderId: orderId),
-        ),
+        MaterialPageRoute(builder: (_) => QRScreen(orderId: orderId)),
       );
     } catch (e) {
       if (mounted) Navigator.pop(context);
@@ -238,7 +240,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   void goHome() {
@@ -335,6 +339,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   icon: Icons.location_on_outlined,
                   maxLines: 2,
                 ),
+              if (receiveType == "delivery") ...[
+                const SizedBox(height: 14),
+                _SelectedPharmacyCard(
+                  name: selectedPharmacyName,
+                  address: selectedPharmacyAddress,
+                  emptyTitle: "Chưa chọn hiệu thuốc",
+                  emptySubtitle: "Chọn hiệu thuốc sẽ chuẩn bị và giao đơn",
+                  buttonLabel: selectedPharmacyName == null
+                      ? "Chọn hiệu thuốc"
+                      : "Đổi hiệu thuốc",
+                  onSelect: selectPharmacy,
+                ),
+              ],
               const SizedBox(height: 20),
               const Text(
                 "Chọn hình thức nhận thuốc",
@@ -363,23 +380,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 _SelectedPharmacyCard(
                   name: selectedPharmacyName,
                   address: selectedPharmacyAddress,
-                  onSelect: () async {
-                    final result = await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            const PharmacyListScreen(isSelectionMode: true),
-                      ),
-                    );
-
-                    if (result is Map) {
-                      setState(() {
-                        selectedPharmacyId = result["id"];
-                        selectedPharmacyName = result["name"];
-                        selectedPharmacyAddress = result["address"];
-                      });
-                    }
-                  },
+                  emptyTitle: "Chưa chọn chi nhánh",
+                  emptySubtitle: "Chọn hiệu thuốc nhận đơn gần bạn",
+                  buttonLabel: selectedPharmacyName == null
+                      ? "Tìm chi nhánh"
+                      : "Đổi chi nhánh",
+                  onSelect: selectPharmacy,
                 ),
               ],
               const SizedBox(height: 20),
@@ -425,7 +431,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   child: Text(
                     receiveType == "pickup"
                         ? "Xác nhận và tạo mã QR"
-                        : "Đặt đơn giao hàng",
+                        : "Đặt đơn và tạo mã QR",
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
@@ -438,6 +444,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> selectPharmacy() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const PharmacyListScreen(isSelectionMode: true),
+      ),
+    );
+
+    if (result is Map) {
+      setState(() {
+        selectedPharmacyId = result["id"]?.toString();
+        selectedPharmacyName = result["name"]?.toString();
+        selectedPharmacyAddress = result["address"]?.toString();
+        selectedPharmacyLat = _readNullableDouble(result["lat"]);
+        selectedPharmacyLng = _readNullableDouble(result["lng"]);
+      });
+    }
+  }
+
+  double? _readNullableDouble(Object? value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse("$value");
   }
 }
 
@@ -482,7 +512,10 @@ class _ReceiveOption extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(
+                    title,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
@@ -491,12 +524,13 @@ class _ReceiveOption extends StatelessWidget {
                 ],
               ),
             ),
-            Radio<String>(
-              value: value,
-              groupValue: groupValue,
-              onChanged: (value) {
-                if (value != null) onChanged(value);
-              },
+            Icon(
+              groupValue == value
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: groupValue == value
+                  ? const Color(0xFF0052CC)
+                  : Colors.grey.shade400,
             ),
           ],
         ),
@@ -509,11 +543,17 @@ class _SelectedPharmacyCard extends StatelessWidget {
   const _SelectedPharmacyCard({
     required this.name,
     required this.address,
+    required this.emptyTitle,
+    required this.emptySubtitle,
+    required this.buttonLabel,
     required this.onSelect,
   });
 
   final String? name;
   final String? address;
+  final String emptyTitle;
+  final String emptySubtitle;
+  final String buttonLabel;
   final VoidCallback onSelect;
 
   @override
@@ -530,12 +570,12 @@ class _SelectedPharmacyCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            name ?? "Chưa chọn chi nhánh",
+            name ?? emptyTitle,
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
           Text(
-            address ?? "Chọn hiệu thuốc nhận đơn gần bạn",
+            address ?? emptySubtitle,
             style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
           ),
           const SizedBox(height: 12),
@@ -544,7 +584,7 @@ class _SelectedPharmacyCard extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: onSelect,
               icon: const Icon(Icons.search_rounded),
-              label: Text(name == null ? "Tìm chi nhánh" : "Đổi chi nhánh"),
+              label: Text(buttonLabel),
             ),
           ),
         ],
@@ -552,4 +592,3 @@ class _SelectedPharmacyCard extends StatelessWidget {
     );
   }
 }
-

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -15,6 +17,8 @@ class PharmacyHomeScreen extends StatefulWidget {
 class _PharmacyHomeScreenState extends State<PharmacyHomeScreen> {
   static const Color primaryGreen = Color(0xFF00B050);
   final AuthService _authService = AuthService();
+  final searchController = TextEditingController();
+  Timer? _searchDebounce;
 
   String keyword = "";
   String pharmacyId = "pharmacy_1";
@@ -24,6 +28,21 @@ class _PharmacyHomeScreenState extends State<PharmacyHomeScreen> {
   void initState() {
     super.initState();
     _loadPharmacy();
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 180), () {
+      if (!mounted) return;
+      setState(() => keyword = value.trim().toLowerCase());
+    });
   }
 
   Future<void> _loadPharmacy() async {
@@ -48,6 +67,7 @@ class _PharmacyHomeScreenState extends State<PharmacyHomeScreen> {
     required String medicineName,
   }) async {
     await FirebaseFirestore.instance.collection("supplyRequests").add({
+      "type": "admin_restock",
       "medicineId": medicineId,
       "medicineName": medicineName,
       "pharmacyId": pharmacyId,
@@ -104,9 +124,8 @@ class _PharmacyHomeScreenState extends State<PharmacyHomeScreen> {
                   color: Colors.white,
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   child: TextField(
-                    onChanged: (value) {
-                      setState(() => keyword = value.trim().toLowerCase());
-                    },
+                    controller: searchController,
+                    onChanged: _onSearchChanged,
                     decoration: InputDecoration(
                       hintText: "Tìm thuốc trong kho cửa hàng...",
                       hintStyle: TextStyle(color: Colors.grey.shade400),
@@ -143,8 +162,9 @@ class _PharmacyHomeScreenState extends State<PharmacyHomeScreen> {
 
                       final medicines = snapshot.data!.docs.where((doc) {
                         final data = doc.data() as Map<String, dynamic>;
-                        final name =
-                            (data["name"] ?? "").toString().toLowerCase();
+                        final name = (data["name"] ?? "")
+                            .toString()
+                            .toLowerCase();
                         return name.contains(keyword);
                       }).toList();
 
@@ -170,10 +190,10 @@ class _PharmacyHomeScreenState extends State<PharmacyHomeScreen> {
                             stock: stock,
                             onRequestSupply: stock <= 0
                                 ? () => createSupplyRequest(
-                                      medicineId: doc.id,
-                                      medicineName:
-                                          data["name"] ?? "Thuốc không tên",
-                                    )
+                                    medicineId: doc.id,
+                                    medicineName:
+                                        data["name"] ?? "Thuốc không tên",
+                                  )
                                 : null,
                           );
                         },
@@ -260,7 +280,9 @@ class _MedicineInventoryCard extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      CurrencyFormatter.format(int.tryParse(price.toString()) ?? 0),
+                      CurrencyFormatter.format(
+                        int.tryParse(price.toString()) ?? 0,
+                      ),
                       style: const TextStyle(
                         color: Color(0xFF00B050),
                         fontSize: 15,

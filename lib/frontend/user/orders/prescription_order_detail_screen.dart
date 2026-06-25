@@ -7,18 +7,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gal/gal.dart'; // Thư viện lưu ảnh mới
 import 'package:permission_handler/permission_handler.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import 'package:shop_app/frontend/shared/utils/currency_formatter.dart';
 import 'package:shop_app/frontend/shared/utils/notification_helper.dart';
+import 'package:shop_app/frontend/shared/widgets/order_qr_card.dart';
 import 'package:shop_app/frontend/user/orders/delivery_tracking_screen.dart';
 import 'package:shop_app/frontend/user/orders/order_timeline_screen.dart';
 
 class PrescriptionOrderDetailScreen extends StatefulWidget {
-  const PrescriptionOrderDetailScreen({
-    super.key,
-    required this.orderId,
-  });
+  const PrescriptionOrderDetailScreen({super.key, required this.orderId});
 
   final String orderId;
 
@@ -74,8 +71,9 @@ class _PrescriptionOrderDetailScreenState
       RenderRepaintBoundary boundary =
           _qrKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
       ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      ByteData? byteData =
-          await image.toByteData(format: ui.ImageByteFormat.png);
+      ByteData? byteData = await image.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
 
       if (byteData == null) {
         if (!mounted) return;
@@ -182,9 +180,7 @@ class _PrescriptionOrderDetailScreenState
           }
 
           if (!snapshot.hasData || !snapshot.data!.exists) {
-            return const Center(
-              child: Text("Không tìm thấy đơn thuốc"),
-            );
+            return const Center(child: Text("Không tìm thấy đơn thuốc"));
           }
 
           final data = snapshot.data!.data() as Map<String, dynamic>;
@@ -200,85 +196,11 @@ class _PrescriptionOrderDetailScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Mã QR Card
-                if (isPickup) ...[
                 RepaintBoundary(
                   key: _qrKey,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          primaryBlue,
-                          primaryBlue.withValues(alpha: 0.82),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: primaryBlue.withValues(alpha: 0.24),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: QrImageView(
-                            data: widget.orderId,
-                            size: 210,
-                            backgroundColor: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          "Mã nhận thuốc",
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            "#${widget.orderId}",
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          "Đưa mã này cho ${receiveType == 'pickup' ? 'hiệu thuốc' : 'nhân viên giao hàng'} để nhận thuốc",
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            fontSize: 13,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: OrderQrCard(
+                    orderId: widget.orderId,
+                    receiveType: receiveType,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -308,14 +230,13 @@ class _PrescriptionOrderDetailScreenState
                   ),
                 ),
                 const SizedBox(height: 20),
-                ] else ...[
+                if (!isPickup) ...[
                   _DeliveryOrderNotice(
                     orderId: widget.orderId,
                     shipperName: (data["shipperName"] ?? "").toString(),
-                    deliveryAddress: (data["deliveryAddress"] ??
-                            data["address"] ??
-                            "")
-                        .toString(),
+                    deliveryAddress:
+                        (data["deliveryAddress"] ?? data["address"] ?? "")
+                            .toString(),
                   ),
                   const SizedBox(height: 20),
                 ],
@@ -337,8 +258,7 @@ class _PrescriptionOrderDetailScreenState
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color:
-                          getStatusColor(status).withValues(alpha: 0.12),
+                          color: getStatusColor(status).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(
@@ -384,9 +304,8 @@ class _PrescriptionOrderDetailScreenState
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => OrderTimelineScreen(
-                                orderId: widget.orderId,
-                              ),
+                              builder: (_) =>
+                                  OrderTimelineScreen(orderId: widget.orderId),
                             ),
                           );
                         },
@@ -446,7 +365,8 @@ class _PrescriptionOrderDetailScreenState
                     else
                       _InfoLine(
                         label: "Nhà thuốc",
-                        value: data["fulfillmentPharmacyName"] ??
+                        value:
+                            data["fulfillmentPharmacyName"] ??
                             data["pickupPharmacyName"] ??
                             "",
                       ),
@@ -653,8 +573,8 @@ class _DeliveryOrderNotice extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             hasShipper
-                ? "Shipper $shipperName sẽ đến nhà thuốc lấy thuốc và giao tới địa chỉ của bạn."
-                : "Nhà thuốc sẽ chọn shipper sau khi chuẩn bị xong thuốc. Bạn không cần đưa mã QR cho đơn này.",
+                ? "Shipper $shipperName sẽ đến nhà thuốc lấy thuốc và quét mã QR của bạn khi giao."
+                : "Nhà thuốc sẽ bắn đơn cho shipper sau khi chuẩn bị xong thuốc. Hãy giữ mã QR để shipper quét khi giao.",
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.94),
               height: 1.35,
@@ -721,19 +641,13 @@ class _InfoLine extends StatelessWidget {
             width: 100,
             child: Text(
               label,
-              style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             ),
           ),
         ],

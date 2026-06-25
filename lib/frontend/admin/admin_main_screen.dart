@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -42,10 +44,12 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     required String pharmacyId,
     required int quantity,
   }) async {
-    final medicineRef =
-        FirebaseFirestore.instance.collection("medicines").doc(medicineId);
-    final requestRef =
-        FirebaseFirestore.instance.collection("supplyRequests").doc(requestId);
+    final medicineRef = FirebaseFirestore.instance
+        .collection("medicines")
+        .doc(medicineId);
+    final requestRef = FirebaseFirestore.instance
+        .collection("supplyRequests")
+        .doc(requestId);
 
     await FirebaseFirestore.instance.runTransaction((transaction) async {
       final snapshot = await transaction.get(medicineRef);
@@ -67,10 +71,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     await FirebaseFirestore.instance
         .collection("supplyRequests")
         .doc(requestId)
-        .update({
-      "status": "rejected",
-      "updatedAt": Timestamp.now(),
-    });
+        .update({"status": "rejected", "updatedAt": Timestamp.now()});
   }
 
   @override
@@ -94,10 +95,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             IconButton(
               tooltip: "Đăng xuất",
               onPressed: logout,
-              icon: const Icon(
-                Icons.logout_rounded,
-                color: Colors.red,
-              ),
+              icon: const Icon(Icons.logout_rounded, color: Colors.red),
             ),
           ],
           bottom: const TabBar(
@@ -117,9 +115,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               onApprove: approveSupplyRequest,
               onReject: rejectSupplyRequest,
             ),
-            _AdminInventoryTab(
-              searchController: inventorySearchController,
-            ),
+            _AdminInventoryTab(searchController: inventorySearchController),
             _AccountsTab(
               searchController: accountSearchController,
               roleFilter: accountRoleFilter,
@@ -135,17 +131,15 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
 }
 
 class _SupplyRequestsTab extends StatelessWidget {
-  const _SupplyRequestsTab({
-    required this.onApprove,
-    required this.onReject,
-  });
+  const _SupplyRequestsTab({required this.onApprove, required this.onReject});
 
   final Future<void> Function({
     required String requestId,
     required String medicineId,
     required String pharmacyId,
     required int quantity,
-  }) onApprove;
+  })
+  onApprove;
   final Future<void> Function(String requestId) onReject;
 
   @override
@@ -160,7 +154,10 @@ class _SupplyRequestsTab extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final requests = snapshot.data?.docs ?? [];
+        final requests = (snapshot.data?.docs ?? []).where((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          return data["type"] != "inter_pharmacy_transfer";
+        }).toList();
         if (requests.isEmpty) {
           return const Center(child: Text("Không có yêu cầu cấp thuốc"));
         }
@@ -236,6 +233,21 @@ class _AdminInventoryTab extends StatefulWidget {
 }
 
 class _AdminInventoryTabState extends State<_AdminInventoryTab> {
+  Timer? _searchDebounce;
+
+  void _refreshSearch(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 180), () {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -243,11 +255,13 @@ class _AdminInventoryTabState extends State<_AdminInventoryTab> {
         _SearchBox(
           controller: widget.searchController,
           hintText: "Tìm thuốc trong kho...",
-          onChanged: (_) => setState(() {}),
+          onChanged: _refreshSearch,
         ),
         Expanded(
           child: StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance.collection("medicines").snapshots(),
+            stream: FirebaseFirestore.instance
+                .collection("medicines")
+                .snapshots(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
@@ -257,8 +271,9 @@ class _AdminInventoryTabState extends State<_AdminInventoryTab> {
               final medicines = (snapshot.data?.docs ?? []).where((doc) {
                 final data = doc.data() as Map<String, dynamic>;
                 final name = (data["name"] ?? "").toString().toLowerCase();
-                final description =
-                    (data["description"] ?? "").toString().toLowerCase();
+                final description = (data["description"] ?? "")
+                    .toString()
+                    .toLowerCase();
                 return name.contains(keyword) || description.contains(keyword);
               }).toList();
 
@@ -322,6 +337,21 @@ class _AccountsTab extends StatefulWidget {
 }
 
 class _AccountsTabState extends State<_AccountsTab> {
+  Timer? _searchDebounce;
+
+  void _refreshSearch(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 180), () {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -334,7 +364,7 @@ class _AccountsTabState extends State<_AccountsTab> {
                 child: _SearchBox(
                   controller: widget.searchController,
                   hintText: "Tìm account...",
-                  onChanged: (_) => setState(() {}),
+                  onChanged: _refreshSearch,
                   padding: EdgeInsets.zero,
                 ),
               ),
@@ -344,6 +374,7 @@ class _AccountsTabState extends State<_AccountsTab> {
                 items: const [
                   DropdownMenuItem(value: "all", child: Text("Tất cả")),
                   DropdownMenuItem(value: "pharmacy", child: Text("Nhà thuốc")),
+                  DropdownMenuItem(value: "shipper", child: Text("Shipper")),
                   DropdownMenuItem(value: "user", child: Text("User")),
                   DropdownMenuItem(value: "admin", child: Text("Admin")),
                 ],
@@ -393,14 +424,20 @@ class _AccountsTabState extends State<_AccountsTab> {
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
                         backgroundColor:
-                            (data["role"] == "admin" ? Colors.blue : Colors.green)
+                            (data["role"] == "admin"
+                                    ? Colors.blue
+                                    : data["role"] == "shipper"
+                                    ? Colors.deepOrange
+                                    : Colors.green)
                                 .withValues(alpha: 0.12),
                         child: Icon(
                           data["role"] == "admin"
                               ? Icons.admin_panel_settings_rounded
                               : data["role"] == "pharmacy"
-                                  ? Icons.storefront_rounded
-                                  : Icons.person_rounded,
+                              ? Icons.storefront_rounded
+                              : data["role"] == "shipper"
+                              ? Icons.delivery_dining_rounded
+                              : Icons.person_rounded,
                         ),
                       ),
                       title: Text(data["name"] ?? ""),

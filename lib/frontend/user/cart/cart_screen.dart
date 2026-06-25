@@ -4,6 +4,9 @@ import 'package:shop_app/backend/models/order.dart';
 import 'package:shop_app/frontend/user/prescription/checkout_screen.dart';
 import 'package:shop_app/backend/services/cart_service.dart';
 import 'package:shop_app/frontend/shared/utils/currency_formatter.dart';
+import 'package:shop_app/frontend/shared/theme/app_theme.dart';
+import 'package:shop_app/frontend/shared/widgets/common/app_empty_state.dart';
+import 'package:shop_app/frontend/shared/widgets/common/app_button.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
@@ -13,8 +16,8 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
-  static const Color primaryBlue = Color(0xFF0052CC);
-  static const Color primaryGreen = Color(0xFF00B050);
+  static const Color primaryBlue = AppColors.primary;
+  static const Color primaryGreen = AppColors.secondary;
 
   @override
   Widget build(BuildContext context) {
@@ -181,49 +184,31 @@ class _CartScreenState extends State<CartScreen> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: ElevatedButton(
-                            onPressed: () {
-                              final orderItems = items
-                                  .map(
-                                    (e) => OrderItem(
-                                      medicineId: e.id,
-                                      name: e.name,
-                                      quantity: e.quantity,
-                                      price: e.price,
-                                    ),
-                                  )
-                                  .toList();
-
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => CheckoutScreen(
-                                    totalPrice:
-                                        CartService().totalPrice,
-                                    cartItems: orderItems,
+                        AppPrimaryButton(
+                          label: "Tiếp tục",
+                          onPressed: () {
+                            final orderItems = items
+                                .map(
+                                  (e) => OrderItem(
+                                    medicineId: e.id,
+                                    name: e.name,
+                                    quantity: e.quantity,
+                                    price: e.price,
                                   ),
+                                )
+                                .toList();
+
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => CheckoutScreen(
+                                  totalPrice:
+                                      CartService().totalPrice,
+                                  cartItems: orderItems,
                                 ),
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: primaryBlue,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
                               ),
-                            ),
-                            child: const Text(
-                              "Tiếp tục",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -267,29 +252,10 @@ class _EmptyCart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.shopping_cart_outlined,
-              size: 76,
-              color: Colors.grey.shade400,
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              "Chưa có thuốc trong giỏ hàng",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Color(0xFF4B5563),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return const AppEmptyState(
+      icon: Icons.shopping_cart_outlined,
+      title: "Chưa có thuốc trong giỏ hàng",
+      description: "Hãy quay lại trang chủ và tìm kiếm loại thuốc bạn cần mua.",
     );
   }
 }

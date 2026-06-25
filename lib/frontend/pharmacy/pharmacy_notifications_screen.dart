@@ -17,7 +17,7 @@ class _PharmacyNotificationsScreenState
     extends State<PharmacyNotificationsScreen> {
   static const Color primaryGreen = Color(0xFF00B050);
   final AuthService _authService = AuthService();
-  
+
   String _pharmacyId = "pharmacy_1";
   bool _loading = true;
 
@@ -112,9 +112,7 @@ class _PharmacyNotificationsScreenState
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     return Scaffold(
@@ -124,16 +122,13 @@ class _PharmacyNotificationsScreenState
         elevation: 0,
         title: const Text(
           "Thông báo",
-          style: TextStyle(
-            color: primaryGreen,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: primaryGreen, fontWeight: FontWeight.bold),
         ),
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
             .collection("orders")
-            .where("pickupPharmacyId", isEqualTo: _pharmacyId)
+            .where("fulfillmentPharmacyId", isEqualTo: _pharmacyId)
             .orderBy("updatedAt", descending: true)
             .limit(50)
             .snapshots(),
@@ -187,10 +182,7 @@ class _PharmacyNotificationsScreenState
                   const SizedBox(height: 8),
                   Text(
                     "Các thông báo về đơn hàng sẽ hiển thị tại đây",
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey.shade500,
-                    ),
+                    style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
                   ),
                 ],
               ),
@@ -211,7 +203,8 @@ class _PharmacyNotificationsScreenState
                   : "";
 
               // Kiểm tra nếu đơn vừa cập nhật (trong vòng 1 phút)
-              final isNew = updatedAt != null &&
+              final isNew =
+                  updatedAt != null &&
                   DateTime.now().difference(updatedAt.toDate()).inMinutes < 1;
 
               return InkWell(
@@ -310,8 +303,9 @@ class _PharmacyNotificationsScreenState
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color:
-                                    getStatusColor(status).withValues(alpha: 0.15),
+                                color: getStatusColor(
+                                  status,
+                                ).withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -361,7 +355,8 @@ class _PharmacyNotificationsScreenState
                                 const Spacer(),
                                 Text(
                                   CurrencyFormatter.format(
-                                      data["totalPrice"] ?? 0),
+                                    data["totalPrice"] ?? 0,
+                                  ),
                                   style: const TextStyle(
                                     color: primaryGreen,
                                     fontWeight: FontWeight.bold,

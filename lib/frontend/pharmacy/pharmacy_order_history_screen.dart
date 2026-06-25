@@ -90,9 +90,9 @@ class _PharmacyOrderHistoryScreenState
         stream: loading
             ? const Stream<QuerySnapshot>.empty()
             : FirebaseFirestore.instance
-                .collection("orders")
-                .where("pickupPharmacyId", isEqualTo: pharmacyId)
-                .snapshots(),
+                  .collection("orders")
+                  .where("fulfillmentPharmacyId", isEqualTo: pharmacyId)
+                  .snapshots(),
         builder: (context, snapshot) {
           if (loading || snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());

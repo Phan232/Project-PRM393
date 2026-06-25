@@ -9,17 +9,18 @@ import 'package:shop_app/frontend/user/orders/my_prescriptions_screen.dart';
 import 'package:shop_app/frontend/pharmacy/pharmacy_list_screen.dart';
 import 'package:shop_app/frontend/user/profile/profile_screen.dart';
 import 'package:shop_app/frontend/user/history/history_tabs_screen.dart';
+import 'package:shop_app/frontend/shared/theme/app_theme.dart';
 import 'package:shop_app/backend/services/auth_service.dart';
 
 class HomeScreen extends StatelessWidget {
   HomeScreen({super.key});
 
-  static const Color primaryBlue = Color(0xFF1754C8);
-  static const Color primaryGreen = Color(0xFF11A05D);
-  static const Color pageBg = Color(0xFFF8FAFE);
-  static const Color borderColor = Color(0xFFE1E8F5);
-  static const Color textDark = Color(0xFF111827);
-  static const Color textMuted = Color(0xFF6B7280);
+  static const Color primaryBlue = AppColors.primary;
+  static const Color primaryGreen = AppColors.secondary;
+  static const Color pageBg = AppColors.bgLight;
+  static const Color borderColor = AppColors.borderColor;
+  static const Color textDark = AppColors.gray900;
+  static const Color textMuted = AppColors.gray500;
 
   final List<_CategoryItem> categories = const [
     _CategoryItem(

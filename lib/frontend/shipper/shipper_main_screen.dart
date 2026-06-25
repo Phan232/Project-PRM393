@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:shop_app/backend/services/auth_service.dart';
 import 'package:shop_app/frontend/auth/login_screen.dart';
@@ -40,8 +41,10 @@ class _ShipperMainScreenState extends State<ShipperMainScreen> {
     }
 
     String name = user.displayName ?? "Shipper";
-    final doc =
-        await FirebaseFirestore.instance.collection("users").doc(user.uid).get();
+    final doc = await FirebaseFirestore.instance
+        .collection("users")
+        .doc(user.uid)
+        .get();
     final data = doc.data();
     if (data != null) {
       name = (data["name"] ?? name).toString();
@@ -79,9 +82,7 @@ class _ShipperMainScreenState extends State<ShipperMainScreen> {
     }
 
     return Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-      ),
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
     );
   }
 
@@ -89,21 +90,47 @@ class _ShipperMainScreenState extends State<ShipperMainScreen> {
     final position = await _getCurrentPosition();
     if (position == null) return;
 
-    await FirebaseFirestore.instance.collection("orders").doc(orderId).update({
-      "status": "delivering",
-      "deliveryStatus": "on_the_way",
-      "shipperId": shipperId,
-      "shipperName": shipperName,
-      "courierLat": position.latitude,
-      "courierLng": position.longitude,
-      "lastLocationAt": Timestamp.now(),
-      "startedDeliveryAt": Timestamp.now(),
-      "updatedAt": Timestamp.now(),
+    final orderRef = FirebaseFirestore.instance
+        .collection("orders")
+        .doc(orderId);
+    var accepted = false;
+
+    await FirebaseFirestore.instance.runTransaction((transaction) async {
+      final snapshot = await transaction.get(orderRef);
+      if (!snapshot.exists) return;
+
+      final data = snapshot.data() as Map<String, dynamic>;
+      final status = (data["status"] ?? "").toString();
+      final currentShipper = (data["shipperId"] ?? "").toString();
+
+      if (status != "ready" ||
+          (currentShipper.isNotEmpty && currentShipper != shipperId)) {
+        return;
+      }
+
+      transaction.update(orderRef, {
+        "status": "delivering",
+        "deliveryStatus": "on_the_way",
+        "shipperId": shipperId,
+        "shipperName": shipperName,
+        "courierLat": position.latitude,
+        "courierLng": position.longitude,
+        "lastLocationAt": Timestamp.now(),
+        "startedDeliveryAt": Timestamp.now(),
+        "updatedAt": Timestamp.now(),
+      });
+      accepted = true;
     });
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Đã nhận đơn giao và cập nhật GPS")),
+      SnackBar(
+        content: Text(
+          accepted
+              ? "Đã nhận đơn giao và cập nhật GPS"
+              : "Đơn này đã được shipper khác nhận",
+        ),
+      ),
     );
   }
 
@@ -155,7 +182,11 @@ class _ShipperMainScreenState extends State<ShipperMainScreen> {
             final data = doc.data() as Map<String, dynamic>;
             final status = (data["status"] ?? "").toString();
             final assignedShipper = (data["shipperId"] ?? "").toString();
-            return (status == "ready" && assignedShipper == shipperId) ||
+            final deliveryStatus = (data["deliveryStatus"] ?? "").toString();
+            return (status == "ready" &&
+                    deliveryStatus == "waiting_for_shipper" &&
+                    (assignedShipper.isEmpty ||
+                        assignedShipper == shipperId)) ||
                 (status == "delivering" && assignedShipper == shipperId);
           }).toList();
 
@@ -182,7 +213,7 @@ class _ShipperMainScreenState extends State<ShipperMainScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                    "Đơn sẽ xuất hiện khi hiệu thuốc chuẩn bị xong và gán cho bạn giao.",
+                      "Đơn sẽ xuất hiện khi hiệu thuốc chuẩn bị xong.",
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.grey.shade500),
                     ),
@@ -199,10 +230,25 @@ class _ShipperMainScreenState extends State<ShipperMainScreen> {
               final doc = orders[index];
               final data = doc.data() as Map<String, dynamic>;
               final status = (data["status"] ?? "").toString();
-              final address = (data["deliveryAddress"] ??
-                      data["address"] ??
-                      "Chưa có địa chỉ")
-                  .toString();
+              final address =
+                  (data["deliveryAddress"] ??
+                          data["address"] ??
+                          "Chưa có địa chỉ")
+                      .toString();
+              final pharmacyName =
+                  (data["fulfillmentPharmacyName"] ??
+                          data["deliveryPharmacyName"] ??
+                          "Hiệu thuốc")
+                      .toString();
+              final medicines = data["medicines"] as List<dynamic>? ?? [];
+              final medicineSummary = medicines
+                  .map((item) {
+                    final itemData = Map<String, dynamic>.from(item as Map);
+                    final name = (itemData["name"] ?? "Thuốc").toString();
+                    final quantity = itemData["quantity"] ?? 1;
+                    return "$name x$quantity";
+                  })
+                  .join(", ");
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 12),
@@ -225,8 +271,9 @@ class _ShipperMainScreenState extends State<ShipperMainScreen> {
                             status == "ready"
                                 ? Icons.inventory_2_rounded
                                 : Icons.delivery_dining_rounded,
-                            color:
-                                status == "ready" ? Colors.orange : primaryGreen,
+                            color: status == "ready"
+                                ? Colors.orange
+                                : primaryGreen,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -268,6 +315,46 @@ class _ShipperMainScreenState extends State<ShipperMainScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.local_pharmacy_outlined,
+                          size: 18,
+                          color: Colors.grey.shade600,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            pharmacyName,
+                            style: TextStyle(color: Colors.grey.shade700),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (medicineSummary.isNotEmpty) ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.medication_outlined,
+                            size: 18,
+                            color: Colors.grey.shade600,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              medicineSummary,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: Colors.grey.shade700),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -373,9 +460,7 @@ class ShipperDeliveryDetailScreen extends StatelessWidget {
     }
 
     return Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-      ),
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
     );
   }
 
@@ -393,45 +478,59 @@ class ShipperDeliveryDetailScreen extends StatelessWidget {
     });
 
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Đã cập nhật vị trí GPS")),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text("Đã cập nhật vị trí GPS")));
   }
 
-  Future<void> _completeDelivery(
+  Future<bool> _completeDelivery(
     BuildContext context, {
     bool popAfter = true,
   }) async {
     final position = await _getCurrentPosition(context);
+    if (position == null) return false;
 
     final updates = <String, dynamic>{
       "status": "completed",
       "deliveryStatus": "delivered",
       "shipperId": shipperId,
       "shipperName": shipperName,
+      "qrScanned": true,
+      "deliveryQrScanned": true,
+      "qrScannedAt": Timestamp.now(),
       "deliveredAt": Timestamp.now(),
       "completedAt": Timestamp.now(),
       "updatedAt": Timestamp.now(),
+      "courierLat": position.latitude,
+      "courierLng": position.longitude,
+      "lastLocationAt": Timestamp.now(),
     };
-
-    if (position != null) {
-      updates["courierLat"] = position.latitude;
-      updates["courierLng"] = position.longitude;
-      updates["lastLocationAt"] = Timestamp.now();
-    }
 
     await FirebaseFirestore.instance
         .collection("orders")
         .doc(orderId)
         .update(updates);
 
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text("Đã xác nhận giao hàng thành công")),
     );
     if (popAfter) {
       Navigator.pop(context);
     }
+    return true;
+  }
+
+  Future<void> _openQrScanner(BuildContext context) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _DeliveryQrScannerScreen(
+          orderId: orderId,
+          onConfirmed: () => _completeDelivery(context, popAfter: false),
+        ),
+      ),
+    );
   }
 
   @override
@@ -488,10 +587,7 @@ class ShipperDeliveryDetailScreen extends StatelessWidget {
                   border: Border.all(color: const Color(0xFFE5EAF3)),
                 ),
                 child: FlutterMap(
-                  options: MapOptions(
-                    initialCenter: courier,
-                    initialZoom: 14,
-                  ),
+                  options: MapOptions(initialCenter: courier, initialZoom: 14),
                   children: [
                     TileLayer(
                       urlTemplate:
@@ -530,8 +626,10 @@ class ShipperDeliveryDetailScreen extends StatelessWidget {
                   children: [
                     const Text(
                       "Thông tin giao hàng",
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     _InfoLine(
@@ -547,10 +645,11 @@ class ShipperDeliveryDetailScreen extends StatelessWidget {
                     _InfoLine(
                       icon: Icons.location_on_outlined,
                       label: "Địa chỉ",
-                      value: (data["deliveryAddress"] ??
-                              data["address"] ??
-                              "Đang cập nhật")
-                          .toString(),
+                      value:
+                          (data["deliveryAddress"] ??
+                                  data["address"] ??
+                                  "Đang cập nhật")
+                              .toString(),
                     ),
                     _InfoLine(
                       icon: Icons.gps_fixed_rounded,
@@ -587,10 +686,10 @@ class ShipperDeliveryDetailScreen extends StatelessWidget {
               SizedBox(
                 height: 50,
                 child: ElevatedButton.icon(
-                  onPressed: () => _completeDelivery(context),
-                  icon: const Icon(Icons.task_alt_rounded),
+                  onPressed: () => _openQrScanner(context),
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
                   label: const Text(
-                    "Xác nhận đã giao",
+                    "Quét QR xác nhận đã giao",
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
@@ -633,7 +732,8 @@ class ShipperDeliveryDetailScreen extends StatelessWidget {
     const radius = 6371.0;
     final dLat = _toRadians(to.latitude - from.latitude);
     final dLng = _toRadians(to.longitude - from.longitude);
-    final a = sin(dLat / 2) * sin(dLat / 2) +
+    final a =
+        sin(dLat / 2) * sin(dLat / 2) +
         cos(_toRadians(from.latitude)) *
             cos(_toRadians(to.latitude)) *
             sin(dLng / 2) *
@@ -642,6 +742,92 @@ class ShipperDeliveryDetailScreen extends StatelessWidget {
   }
 
   double _toRadians(double degrees) => degrees * pi / 180;
+}
+
+class _DeliveryQrScannerScreen extends StatefulWidget {
+  const _DeliveryQrScannerScreen({
+    required this.orderId,
+    required this.onConfirmed,
+  });
+
+  final String orderId;
+  final Future<bool> Function() onConfirmed;
+
+  @override
+  State<_DeliveryQrScannerScreen> createState() =>
+      _DeliveryQrScannerScreenState();
+}
+
+class _DeliveryQrScannerScreenState extends State<_DeliveryQrScannerScreen> {
+  bool scanned = false;
+
+  Future<void> _handleCode(String? code) async {
+    if (code == null || scanned) return;
+
+    setState(() => scanned = true);
+
+    if (code.trim() != widget.orderId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Mã QR không khớp với đơn đang giao"),
+          backgroundColor: Colors.red,
+        ),
+      );
+      await Future.delayed(const Duration(milliseconds: 900));
+      if (mounted) {
+        setState(() => scanned = false);
+      }
+      return;
+    }
+
+    final confirmed = await widget.onConfirmed();
+    if (mounted && confirmed) {
+      Navigator.pop(context);
+    } else if (mounted) {
+      setState(() => scanned = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: const Text("Quét QR xác nhận giao hàng"),
+      ),
+      body: Stack(
+        children: [
+          MobileScanner(
+            onDetect: (capture) {
+              final code = capture.barcodes.first.rawValue;
+              _handleCode(code);
+            },
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                scanned
+                    ? "Đang xác nhận..."
+                    : "Quét mã QR của đơn #${widget.orderId} trên máy khách.",
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _InfoLine extends StatelessWidget {

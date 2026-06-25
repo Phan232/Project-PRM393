@@ -78,6 +78,8 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
       return;
     }
 
+    final addedCount = CartService().items.length;
+
     // Thêm thuốc từ giỏ hàng vào đơn
     for (final item in CartService().items) {
       // Kiểm tra xem thuốc đã có trong đơn chưa
@@ -108,7 +110,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
 
     NotificationHelper.success(
       context,
-      'Đã thêm ${CartService().items.length} loại thuốc vào đơn',
+      'Đã thêm $addedCount loại thuốc vào đơn',
     );
   }
 

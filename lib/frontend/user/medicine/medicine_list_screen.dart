@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -20,9 +22,20 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
   static const Color primaryBlue = Color(0xFF0052CC);
   static const Color primaryGreen = Color(0xFF00B050);
   final searchController = TextEditingController();
+  Timer? _searchDebounce;
+  String keyword = "";
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 180), () {
+      if (!mounted) return;
+      setState(() => keyword = value.trim().toLowerCase());
+    });
+  }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     searchController.dispose();
     super.dispose();
   }
@@ -70,12 +83,13 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
                 right: 8,
                 top: 8,
                 child: StreamBuilder<int>(
-                  stream: Stream.periodic(const Duration(milliseconds: 100))
-                      .map((_) => CartService().itemCount),
+                  stream: Stream.periodic(
+                    const Duration(milliseconds: 100),
+                  ).map((_) => CartService().itemCount),
                   builder: (context, snapshot) {
                     final count = snapshot.data ?? CartService().itemCount;
                     if (count == 0) return const SizedBox.shrink();
-                    
+
                     return Container(
                       padding: const EdgeInsets.all(4),
                       decoration: const BoxDecoration(
@@ -110,7 +124,7 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
             child: TextField(
               controller: searchController,
               autofocus: widget.autofocusSearch,
-              onChanged: (_) => setState(() {}),
+              onChanged: _onSearchChanged,
               decoration: InputDecoration(
                 hintText: "Tìm tên thuốc, công dụng...",
                 prefixIcon: const Icon(Icons.search_rounded),
@@ -125,13 +139,14 @@ class _MedicineListScreenState extends State<MedicineListScreen> {
           ),
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance.collection("medicines").snapshots(),
+              stream: FirebaseFirestore.instance
+                  .collection("medicines")
+                  .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                final keyword = searchController.text.trim().toLowerCase();
                 final medicines = (snapshot.data?.docs ?? []).where((doc) {
                   final data = doc.data() as Map<String, dynamic>;
                   final text = [

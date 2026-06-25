@@ -255,41 +255,15 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 24),
                       
                       // Google Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: AppColors.borderColor, width: 1.5),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.lg),
-                            ),
-                          ),
-                          onPressed: googleLoading ? null : loginWithGoogle,
-                          icon: googleLoading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.g_mobiledata,
-                                  color: Colors.red,
-                                  size: 28,
-                                ),
-                          label: Text(
-                            googleLoading
-                                ? "Dang dang nhap..."
-                                : "Dang nhap voi Google",
-                            style: TextStyle(
-                              color: AppColors.gray700,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
+                      AppSecondaryButton(
+                        label: googleLoading
+                            ? "Đang đăng nhập..."
+                            : "Đăng nhập với Google",
+                        onPressed: googleLoading ? () {} : loginWithGoogle,
+                        isLoading: googleLoading,
+                        iconData: Icons.g_mobiledata,
+                        borderColor: AppColors.borderColor,
+                        textColor: AppColors.gray700,
                       ),
                       const SizedBox(height: 32),
                       
