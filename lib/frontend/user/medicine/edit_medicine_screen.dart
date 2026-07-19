@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:shop_app/frontend/shared/utils/vietnamese_text.dart';
 
 class EditMedicineScreen extends StatefulWidget {
   const EditMedicineScreen({
@@ -78,6 +79,10 @@ class _EditMedicineScreenState extends State<EditMedicineScreen> {
         controller: controller,
         keyboardType: keyboardType,
         maxLines: maxLines,
+        inputFormatters: VietnameseText.inputFormattersFor(
+          keyboardType:
+              keyboardType ?? (maxLines > 1 ? TextInputType.multiline : null),
+        ),
         decoration: InputDecoration(
           labelText: label,
           filled: true,

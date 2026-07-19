@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:shop_app/frontend/shared/utils/vietnamese_text.dart';
 import 'package:shop_app/frontend/user/symptoms/suggest_medicine_screen.dart';
 
 class SymptomScreen extends StatefulWidget {
@@ -14,6 +15,8 @@ class _SymptomScreenState
     extends State<SymptomScreen> {
 
   final controller = TextEditingController();
+  final Set<String> selectedSymptoms = {};
+  String searchQuery = "";
   bool showAll = false;
 
   final Color primaryGreen = const Color(0xFF00B050);
@@ -52,13 +55,31 @@ class _SymptomScreenState
               // Thanh tìm kiếm phẳng bo góc sâu
               TextField(
                 controller: controller,
+                textInputAction: TextInputAction.search,
+                textCapitalization: TextCapitalization.sentences,
+                enableSuggestions: true,
+                autocorrect: true,
+                inputFormatters: VietnameseText.inputFormattersFor(),
+                onChanged: (value) {
+                  if (VietnameseText.isComposing(controller.value)) {
+                    return;
+                  }
+                  setState(() {
+                    searchQuery = value.trim();
+                  });
+                },
                 decoration: InputDecoration(
                   hintText: "Nhập hoặc chọn triệu chứng cần tìm...",
                   hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
                   prefixIcon: Icon(Icons.search_rounded, color: primaryBlue),
                   suffixIcon: IconButton(
                     icon: Icon(Icons.clear_rounded, color: Colors.grey.shade400),
-                    onPressed: () => controller.clear(),
+                    onPressed: () {
+                      setState(() {
+                        controller.clear();
+                        searchQuery = "";
+                      });
+                    },
                   ),
                   filled: true,
                   fillColor: Colors.white,
@@ -73,10 +94,65 @@ class _SymptomScreenState
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide(color: primaryBlue.withOpacity(0.5), width: 1.5),
+                    borderSide: BorderSide(color: primaryBlue.withValues(alpha: 0.5), width: 1.5),
                   ),
                 ),
               ),
+
+              if (selectedSymptoms.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text(
+                  "Triệu chứng đã chọn",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: selectedSymptoms.map((symptom) {
+                    return Container(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+                      decoration: BoxDecoration(
+                        color: primaryBlue.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: primaryBlue.withValues(alpha: 0.15),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            symptom,
+                            style: TextStyle(
+                              color: primaryBlue,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                selectedSymptoms.remove(symptom);
+                              });
+                            },
+                            child: Icon(
+                              Icons.cancel_rounded,
+                              color: primaryBlue.withValues(alpha: 0.6),
+                              size: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
 
               const SizedBox(height: 24),
 
@@ -103,9 +179,19 @@ class _SymptomScreenState
                     }
 
                     final symptoms = snapshot.data!.docs;
-                    final displayedSymptoms = showAll
+                    final keyword =
+                        VietnameseText.normalizeForSearch(searchQuery);
+                    final filteredSymptoms = keyword.isEmpty
                         ? symptoms
-                        : symptoms.take(12).toList();
+                        : symptoms.where((doc) {
+                            final data = doc.data() as Map<String, dynamic>;
+                            final name =
+                                VietnameseText.normalizeForSearch(data["name"]);
+                            return name.contains(keyword);
+                          }).toList();
+                    final displayedSymptoms = showAll
+                        ? filteredSymptoms
+                        : filteredSymptoms.take(12).toList();
 
                     return SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
@@ -118,19 +204,24 @@ class _SymptomScreenState
                             children: displayedSymptoms.map((doc) {
                               final data = doc.data() as Map<String, dynamic>;
                               final String name = data["name"] ?? "";
-                              final bool isSelected = controller.text == name;
+                              final bool isSelected =
+                                  selectedSymptoms.contains(name);
 
                               return InkWell(
                                 onTap: () {
                                   setState(() {
-                                    controller.text = name;
+                                    if (isSelected) {
+                                      selectedSymptoms.remove(name);
+                                    } else {
+                                      selectedSymptoms.add(name);
+                                    }
                                   });
                                 },
                                 borderRadius: BorderRadius.circular(20),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                   decoration: BoxDecoration(
-                                    color: isSelected ? primaryBlue.withOpacity(0.08) : Colors.white,
+                                    color: isSelected ? primaryBlue.withValues(alpha: 0.08) : Colors.white,
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
                                       color: isSelected ? primaryBlue : Colors.grey.shade200,
@@ -149,7 +240,7 @@ class _SymptomScreenState
                               );
                             }).toList(),
                           ),
-                          if (!showAll && symptoms.length > 12)
+                          if (!showAll && filteredSymptoms.length > 12)
                             Center(
                               child: Padding(
                                 padding: const EdgeInsets.only(top: 20),
@@ -182,7 +273,16 @@ class _SymptomScreenState
                 height: 52,
                 child: ElevatedButton.icon(
                   onPressed: () {
-                    if (controller.text.trim().isEmpty) {
+                    final typedSymptom = controller.text.trim();
+                    final symptoms = selectedSymptoms.isNotEmpty
+                        ? selectedSymptoms.toList()
+                        : typedSymptom
+                            .split(",")
+                            .map((item) => item.trim())
+                            .where((item) => item.isNotEmpty)
+                            .toList();
+
+                    if (symptoms.isEmpty) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text("Vui lòng nhập hoặc chọn triệu chứng"),
@@ -196,7 +296,8 @@ class _SymptomScreenState
                       context,
                       MaterialPageRoute(
                         builder: (_) => SuggestMedicineScreen(
-                          symptom: controller.text.trim(),
+                          symptom: symptoms.join(", "),
+                          symptoms: symptoms,
                         ),
                       ),
                     );

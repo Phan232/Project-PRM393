@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'package:shop_app/frontend/user/cart/cart_screen.dart';
 import 'package:shop_app/frontend/user/orders/my_prescriptions_screen.dart';
@@ -105,12 +106,8 @@ class _CartTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cart = CartService();
-
-    return StreamBuilder<int>(
-      stream: Stream.periodic(const Duration(milliseconds: 100))
-          .map((_) => cart.items.length),
-      builder: (context, snapshot) {
+    return Consumer<CartService>(
+      builder: (context, cart, _) {
         if (cart.items.isEmpty) {
           return Center(
             child: Column(

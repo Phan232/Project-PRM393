@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:shop_app/backend/services/auth_service.dart';
 import 'package:shop_app/frontend/shared/utils/currency_formatter.dart';
+import 'package:shop_app/frontend/shared/utils/vietnamese_text.dart';
 import 'package:shop_app/frontend/pharmacy/pharmacy_notifications_screen.dart';
 
 class PharmacyHomeScreen extends StatefulWidget {
@@ -38,10 +39,13 @@ class _PharmacyHomeScreenState extends State<PharmacyHomeScreen> {
   }
 
   void _onSearchChanged(String value) {
+    if (VietnameseText.isComposing(searchController.value)) {
+      return;
+    }
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 180), () {
       if (!mounted) return;
-      setState(() => keyword = value.trim().toLowerCase());
+      setState(() => keyword = VietnameseText.normalizeForSearch(value));
     });
   }
 
@@ -125,6 +129,7 @@ class _PharmacyHomeScreenState extends State<PharmacyHomeScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   child: TextField(
                     controller: searchController,
+                    inputFormatters: VietnameseText.inputFormattersFor(),
                     onChanged: _onSearchChanged,
                     decoration: InputDecoration(
                       hintText: "Tìm thuốc trong kho cửa hàng...",
@@ -162,9 +167,8 @@ class _PharmacyHomeScreenState extends State<PharmacyHomeScreen> {
 
                       final medicines = snapshot.data!.docs.where((doc) {
                         final data = doc.data() as Map<String, dynamic>;
-                        final name = (data["name"] ?? "")
-                            .toString()
-                            .toLowerCase();
+                        final name =
+                            VietnameseText.normalizeForSearch(data["name"]);
                         return name.contains(keyword);
                       }).toList();
 

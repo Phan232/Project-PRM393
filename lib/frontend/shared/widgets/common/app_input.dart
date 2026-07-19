@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shop_app/frontend/shared/theme/app_theme.dart';
+import 'package:shop_app/frontend/shared/utils/vietnamese_text.dart';
 
 class AppTextField extends StatefulWidget {
   final String? label;
@@ -84,6 +85,11 @@ class _AppTextFieldState extends State<AppTextField> {
           minLines: widget.minLines,
           maxLength: widget.maxLength,
           textInputAction: widget.textInputAction,
+          inputFormatters: VietnameseText.inputFormattersFor(
+            keyboardType: widget.keyboardType,
+            readOnly: widget.readOnly,
+            obscureText: widget.obscureText,
+          ),
           onFieldSubmitted: widget.onSubmitted,
           onChanged: widget.onChanged,
           validator: widget.validator,
@@ -140,13 +146,21 @@ class AppSearchField extends StatelessWidget {
     this.onSuffixIconPressed,
   });
 
+  void _handleChanged(String value) {
+    if (controller != null && VietnameseText.isComposing(controller!.value)) {
+      return;
+    }
+    onChanged?.call(value);
+  }
+
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
-      onChanged: onChanged,
+      onChanged: _handleChanged,
       onTap: onTap,
       readOnly: readOnly,
+      inputFormatters: VietnameseText.inputFormattersFor(readOnly: readOnly),
       decoration: InputDecoration(
         hintText: hint ?? "Tìm kiếm...",
         prefixIcon: Icon(prefixIcon, color: AppColors.gray400),

@@ -1,0 +1,105 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function currentRole() {
+      return signedIn()
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : 'user';
+    }
+
+    function isAdmin() {
+      return currentRole() == 'admin';
+    }
+
+    function isPharmacy() {
+      return currentRole() == 'pharmacy';
+    }
+
+    function isShipper() {
+      return currentRole() == 'shipper';
+    }
+
+    function isStaff() {
+      return isAdmin() || isPharmacy() || isShipper();
+    }
+
+    function isOrderOwner() {
+      return signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    function userCanUpdateOwnPendingOrder() {
+      return isOrderOwner()
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['medicines', 'totalPrice', 'updatedAt']);
+    }
+
+    match /users/{userId} {
+      allow get: if isSelf(userId) || isStaff();
+      allow list: if isAdmin();
+      allow create: if isSelf(userId);
+      allow update: if isSelf(userId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow get, list: if signedIn() && (
+        resource.data.userId == request.auth.uid || isStaff()
+      );
+
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending';
+
+      allow update: if signedIn() && (
+        isStaff() || userCanUpdateOwnPendingOrder()
+      );
+
+      allow delete: if isAdmin() || (
+        isOrderOwner() && resource.data.status == 'pending'
+      );
+    }
+
+    match /medicines/{medicineId} {
+      allow get, list: if signedIn();
+      allow create, update, delete: if isAdmin() || isPharmacy();
+    }
+
+    match /pharmacies/{pharmacyId} {
+      allow get, list: if signedIn();
+      allow create, update, delete: if isAdmin() || isPharmacy();
+    }
+
+    match /prescriptions/{prescriptionId} {
+      allow get, list: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /symptoms/{symptomId} {
+      allow get, list: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /supplyRequests/{requestId} {
+      allow get, list, create, update: if isAdmin() || isPharmacy();
+      allow delete: if isAdmin();
+    }
+
+    match /pharmacyCodes/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}

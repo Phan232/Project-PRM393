@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:shop_app/frontend/auth/login_screen.dart';
 import 'package:shop_app/backend/services/auth_service.dart';
+import 'package:shop_app/frontend/shared/utils/vietnamese_text.dart';
 
 class AdminMainScreen extends StatefulWidget {
   const AdminMainScreen({super.key});
@@ -236,6 +237,9 @@ class _AdminInventoryTabState extends State<_AdminInventoryTab> {
   Timer? _searchDebounce;
 
   void _refreshSearch(String _) {
+    if (VietnameseText.isComposing(widget.searchController.value)) {
+      return;
+    }
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 180), () {
       if (mounted) setState(() {});
@@ -267,13 +271,14 @@ class _AdminInventoryTabState extends State<_AdminInventoryTab> {
                 return const Center(child: CircularProgressIndicator());
               }
 
-              final keyword = widget.searchController.text.trim().toLowerCase();
+              final keyword = VietnameseText.normalizeForSearch(
+                widget.searchController.text,
+              );
               final medicines = (snapshot.data?.docs ?? []).where((doc) {
                 final data = doc.data() as Map<String, dynamic>;
-                final name = (data["name"] ?? "").toString().toLowerCase();
-                final description = (data["description"] ?? "")
-                    .toString()
-                    .toLowerCase();
+                final name = VietnameseText.normalizeForSearch(data["name"]);
+                final description =
+                    VietnameseText.normalizeForSearch(data["description"]);
                 return name.contains(keyword) || description.contains(keyword);
               }).toList();
 
@@ -340,6 +345,9 @@ class _AccountsTabState extends State<_AccountsTab> {
   Timer? _searchDebounce;
 
   void _refreshSearch(String _) {
+    if (VietnameseText.isComposing(widget.searchController.value)) {
+      return;
+    }
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 180), () {
       if (mounted) setState(() {});
@@ -394,7 +402,9 @@ class _AccountsTabState extends State<_AccountsTab> {
                 return const Center(child: CircularProgressIndicator());
               }
 
-              final keyword = widget.searchController.text.trim().toLowerCase();
+              final keyword = VietnameseText.normalizeForSearch(
+                widget.searchController.text,
+              );
               final users = (snapshot.data?.docs ?? []).where((doc) {
                 final data = doc.data() as Map<String, dynamic>;
                 final role = (data["role"] ?? "").toString();
@@ -403,11 +413,13 @@ class _AccountsTabState extends State<_AccountsTab> {
                   data["email"],
                   data["role"],
                   data["pharmacyId"],
-                ].join(" ").toLowerCase();
+                ].join(" ");
+                final normalizedHaystack =
+                    VietnameseText.normalizeForSearch(haystack);
 
                 final matchRole =
                     widget.roleFilter == "all" || role == widget.roleFilter;
-                return matchRole && haystack.contains(keyword);
+                return matchRole && normalizedHaystack.contains(keyword);
               }).toList();
 
               if (users.isEmpty) {
@@ -477,6 +489,7 @@ class _SearchBox extends StatelessWidget {
       padding: padding,
       child: TextField(
         controller: controller,
+        inputFormatters: VietnameseText.inputFormattersFor(),
         onChanged: onChanged,
         decoration: InputDecoration(
           hintText: hintText,

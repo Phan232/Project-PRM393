@@ -66,7 +66,7 @@ class HomeScreen extends StatelessWidget {
                   .snapshots(),
           builder: (context, snapshot) {
             final data = snapshot.data?.data() ?? {};
-            final displayName = (data["name"] ?? "Nguyễn Văn A").toString();
+            final displayName = (data["name"] ?? user?.displayName ?? "Bạn").toString();
             final avatarPath = (data["avatarPath"] ?? "").toString();
 
             return SingleChildScrollView(

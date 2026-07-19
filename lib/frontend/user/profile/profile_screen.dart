@@ -34,14 +34,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
 
-    final doc =
-        await FirebaseFirestore.instance.collection("users").doc(user.uid).get();
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection("users")
+          .doc(user.uid)
+          .get();
 
-    if (!mounted) return;
-    setState(() {
-      userData = doc.data() ?? {};
-      loading = false;
-    });
+      if (!mounted) return;
+      setState(() {
+        userData = doc.data() ?? {};
+        loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        userData = {};
+        loading = false;
+      });
+    }
   }
 
   Future<void> logout() async {

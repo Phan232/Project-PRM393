@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:shop_app/frontend/auth/login_screen.dart';
+
+import 'package:shop_app/frontend/shared/utils/auth_navigation.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -15,17 +16,10 @@ class _SplashScreenState extends State<SplashScreen> {
   void initState() {
     super.initState();
 
-    Timer(
-      const Duration(seconds: 3),
-      () {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const LoginScreen(),
-          ),
-        );
-      },
-    );
+    Timer(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      AuthNavigation.navigateByRole(context);
+    });
   }
 
   @override

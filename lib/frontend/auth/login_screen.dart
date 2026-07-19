@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'package:shop_app/frontend/admin/admin_main_screen.dart';
 import 'package:shop_app/frontend/shared/theme/app_theme.dart';
-import 'package:shop_app/frontend/shipper/shipper_main_screen.dart';
-import 'package:shop_app/frontend/user/home/home_screen.dart';
-import 'package:shop_app/frontend/pharmacy/pharmacy_main_screen.dart';
 import 'package:shop_app/backend/services/auth_service.dart';
+import 'package:shop_app/frontend/shared/utils/auth_navigation.dart';
 import 'package:shop_app/frontend/shared/utils/notification_helper.dart';
 import 'package:shop_app/frontend/shared/widgets/common/app_button.dart';
 import 'package:shop_app/frontend/shared/widgets/common/app_input.dart';
@@ -87,31 +84,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> goToHomeByRole() async {
-    final role = await authService.getRole();
-
-    if (!mounted) return;
-
-    if (role == "admin") {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const AdminMainScreen()),
-      );
-    } else if (role == "pharmacy") {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const PharmacyMainScreen()),
-      );
-    } else if (role == "shipper") {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const ShipperMainScreen()),
-      );
-    } else {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => HomeScreen()),
-      );
-    }
+    await AuthNavigation.navigateByRole(context);
   }
 
   @override

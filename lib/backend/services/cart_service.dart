@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shop_app/backend/models/cart_item.dart';
 import 'package:shop_app/backend/services/local_storage_service.dart';
 
@@ -36,7 +35,7 @@ class CartService extends ChangeNotifier {
       _isLoaded = true;
       notifyListeners();
     } catch (e) {
-      print('Error initializing cart: $e');
+      debugPrint('Error initializing cart: $e');
       _isLoaded = true;
       notifyListeners();
     }

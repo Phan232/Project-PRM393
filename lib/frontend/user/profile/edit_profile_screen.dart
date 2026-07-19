@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:shop_app/backend/services/auth_service.dart';
+import 'package:shop_app/frontend/shared/utils/vietnamese_text.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key, required this.initialData});
@@ -229,6 +230,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             const SizedBox(height: 22),
             TextField(
               controller: nameController,
+              inputFormatters: VietnameseText.inputFormattersFor(),
               decoration: inputDecoration("Tên người dùng", Icons.badge_outlined),
             ),
             const SizedBox(height: 14),
@@ -259,6 +261,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             TextField(
               controller: addressController,
               maxLines: 2,
+              inputFormatters: VietnameseText.inputFormattersFor(
+                keyboardType: TextInputType.multiline,
+              ),
               decoration: inputDecoration("Địa chỉ", Icons.location_on_outlined),
             ),
             const SizedBox(height: 24),
